@@ -1,0 +1,368 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getUser } from "@/lib/supabase/server";
+import { actionFail, actionOk, runAction, type ActionResult } from "@/lib/api";
+import { parseWith, ticketReplySchema, ticketSchema } from "@/lib/validation/schemas";
+import { sendTemplatedEmail } from "@/lib/email/send";
+import { getSetting } from "@/lib/services/settings";
+import { env } from "@/lib/env";
+import { appUrl } from "@/lib/services/origin";
+
+async function currentUser() {
+  const user = await getUser();
+  if (!user) throw new Error("You need to sign in to continue.");
+  return user;
+}
+
+function reference(prefix: string) {
+  return `${prefix}-${Date.now().toString(36).toUpperCase()}${Math.random()
+    .toString(36)
+    .slice(2, 6)
+    .toUpperCase()}`;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Create a ticket                                                             */
+/* -------------------------------------------------------------------------- */
+
+export async function createTicketAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult<string>> {
+  return runAction(async () => {
+    const user = await currentUser();
+
+    const parsed = parseWith(ticketSchema, {
+      subject: formData.get("subject"),
+      category: formData.get("category"),
+      priority: formData.get("priority"),
+      description: formData.get("description"),
+      attachments: formData.getAll("attachments").filter(Boolean) as string[],
+    });
+
+    if (!parsed.success) {
+      return actionFail("Please correct the highlighted fields.", parsed.errors);
+    }
+
+    const { subject, category, priority, description } = parsed.data;
+    const attachments = parsed.data.attachments ?? [];
+
+    const supabase = createAdminClient();
+    const ref = reference("TKT");
+
+    const { data: ticket, error } = await supabase
+      .from("support_tickets")
+      .insert({
+        reference: ref,
+        user_id: user.id,
+        subject,
+        category,
+        priority,
+        description,
+        status: "open",
+        unread_admin: 1,
+      })
+      .select("id")
+      .single();
+
+    if (error) {
+      console.error("[support] ticket insert failed:", error.message);
+      return actionFail("We could not open your ticket. Please try again.");
+    }
+
+    const { data: message, error: messageError } = await supabase
+      .from("support_messages")
+      .insert({
+        ticket_id: ticket.id,
+        sender_id: user.id,
+        sender_type: "user",
+        sender_name:
+          formData.get("senderName")?.toString() ||
+          user.email?.split("@")[0] ||
+          "Customer",
+        body: description,
+      })
+      .select("id")
+      .single();
+
+    if (messageError) {
+      console.error("[support] message insert failed:", messageError.message);
+      return actionFail("We could not open your ticket. Please try again.");
+    }
+
+    if (attachments.length) {
+      await supabase.from("support_attachments").insert(
+        attachments.map((path) => ({
+          ticket_id: ticket.id,
+          message_id: message.id,
+          file_name: path.split("/").pop() ?? "attachment",
+          file_path: path,
+          uploaded_by: user.id,
+        })),
+      );
+    }
+
+    await supabase
+      .from("support_tickets")
+      .update({ last_reply_at: new Date().toISOString(), last_reply_by: "user" })
+      .eq("id", ticket.id);
+
+    const supportEmail = await getSetting<string>(
+      "support_email",
+      "fridaysimon57@gmail.com",
+    );
+
+    await sendTemplatedEmail({
+      key: "support_ticket_created",
+      to: supportEmail,
+      ticketId: ticket.id,
+      vars: {
+        reference: ref,
+        subject,
+        category,
+        priority,
+        customer: user.email ?? "",
+        description,
+        admin_ticket_link: await appUrl("/admin/support/${ticket.id}"),
+      },
+    });
+
+    revalidatePath("/dashboard/support");
+
+    return actionOk(`Ticket ${ref} opened. Our team will reply here.`, ticket.id);
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Reply to a ticket                                                           */
+/* -------------------------------------------------------------------------- */
+
+export async function replyToTicketAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await currentUser();
+    const ticketId = String(formData.get("ticketId") ?? "");
+
+    if (!ticketId) return actionFail("That ticket could not be found.");
+
+    const parsed = parseWith(ticketReplySchema, {
+      body: formData.get("body"),
+      attachments: formData.getAll("attachments").filter(Boolean) as string[],
+    });
+
+    if (!parsed.success) {
+      return actionFail("Please write a message before sending.", parsed.errors);
+    }
+
+    const supabase = createAdminClient();
+
+    const { data: ticket } = await supabase
+      .from("support_tickets")
+      .select("id, user_id, reference, subject, status")
+      .eq("id", ticketId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (!ticket) {
+      return actionFail("That ticket could not be found.");
+    }
+
+    if (ticket.status === "closed") {
+      return actionFail(
+        "This ticket is closed. Open a new ticket or contact us for help.",
+      );
+    }
+
+    const { error } = await supabase.from("support_messages").insert({
+      ticket_id: ticket.id,
+      sender_id: user.id,
+      sender_type: "user",
+      sender_name: user.email?.split("@")[0] ?? "Customer",
+      body: parsed.data.body,
+      read_by_user_at: new Date().toISOString(),
+    });
+
+    if (error) {
+      console.error("[support] message insert failed:", error.message);
+      return actionFail("Your message could not be sent. Please try again.");
+    }
+
+    await supabase
+      .from("support_tickets")
+      .update({
+        status:
+          ticket.status === "awaiting_user" ? "awaiting_admin" : ticket.status,
+        last_reply_at: new Date().toISOString(),
+        last_reply_by: "user",
+        unread_admin: 1,
+      })
+      .eq("id", ticket.id);
+
+    revalidatePath(`/dashboard/support/${ticket.id}`);
+
+    return actionOk("Your message has been sent.");
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Resolve / reopen                                                            */
+/* -------------------------------------------------------------------------- */
+
+export async function resolveTicketAction(ticketId: string): Promise<void> {
+  await runAction(async () => {
+    const user = await currentUser();
+    const supabase = createAdminClient();
+
+    const { data: ticket } = await supabase
+      .from("support_tickets")
+      .select("id, reference, status")
+      .eq("id", ticketId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (!ticket) return actionFail("That ticket could not be found.");
+
+    await supabase
+      .from("support_tickets")
+      .update({
+        status: "resolved",
+        resolved_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", ticket.id);
+
+    await sendTemplatedEmail({
+      key: "support_resolved",
+      to: user.email ?? "",
+      userId: user.id,
+      ticketId: ticket.id,
+      vars: {
+        reference: ticket.reference,
+        ticket_link: await appUrl("/dashboard/support/${ticket.id}"),
+      },
+    });
+
+    revalidatePath(`/dashboard/support/${ticket.id}`);
+    revalidatePath("/dashboard/support");
+
+    return actionOk("This ticket has been marked as resolved.");
+  });
+}
+
+export async function reopenTicketAction(ticketId: string): Promise<void> {
+  await runAction(async () => {
+    const user = await currentUser();
+    const supabase = createAdminClient();
+
+    const { data: ticket } = await supabase
+      .from("support_tickets")
+      .select("id, reference, status")
+      .eq("id", ticketId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (!ticket) return actionFail("That ticket could not be found.");
+    if (ticket.status !== "resolved" && ticket.status !== "closed") {
+      return actionFail("Only a resolved ticket can be reopened.");
+    }
+
+    await supabase
+      .from("support_tickets")
+      .update({
+        status: "open",
+        resolved_at: null,
+        closed_at: null,
+        reopened_count: 1,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", ticket.id);
+
+    const supportEmail = await getSetting<string>(
+      "support_email",
+      "fridaysimon57@gmail.com",
+    );
+
+    await sendTemplatedEmail({
+      key: "support_reopened",
+      to: supportEmail,
+      ticketId: ticket.id,
+      vars: {
+        reference: ticket.reference,
+        ticket_link: await appUrl("/admin/support/${ticket.id}"),
+      },
+    });
+
+    revalidatePath(`/dashboard/support/${ticket.id}`);
+    revalidatePath("/dashboard/support");
+
+    return actionOk("This ticket has been reopened.");
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Mark a conversation as read                                                */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Record that the customer has opened the conversation.
+ *
+ * The scheduled reminder job sends the reply email only when this has not
+ * happened within an hour of the administrator's reply, so the reading state
+ * of each message — not the age of the ticket — decides whether an email is
+ * sent.
+ */
+export async function markTicketReadAction(
+  ticketId: string,
+): Promise<ActionResult<number>> {
+  return runAction(async () => {
+    const user = await currentUser();
+    const supabase = createAdminClient();
+
+    const { data: ticket } = await supabase
+      .from("support_tickets")
+      .select("id, user_id, unread_user")
+      .eq("id", ticketId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (!ticket) {
+      return actionFail("That ticket could not be found.");
+    }
+
+    const now = new Date().toISOString();
+
+    const { data: updated, error } = await supabase
+      .from("support_messages")
+      .update({ read_by_user_at: now })
+      .eq("ticket_id", ticket.id)
+      .eq("sender_type", "admin")
+      .is("read_by_user_at", null)
+      .select("id");
+
+    if (error) {
+      console.error("[support] mark read failed:", error.message);
+      return actionFail("The conversation could not be marked as read.");
+    }
+
+    await supabase
+      .from("support_tickets")
+      .update({ unread_user: 0, updated_at: now })
+      .eq("id", ticket.id);
+
+    await supabase
+      .from("notifications")
+      .update({ read_at: now })
+      .eq("user_id", user.id)
+      .eq("type", "support")
+      .is("read_at", null);
+
+    revalidatePath(`/dashboard/support/${ticket.id}`);
+    revalidatePath("/dashboard/support");
+
+    return actionOk("Conversation marked as read.", updated?.length ?? 0);
+  });
+}

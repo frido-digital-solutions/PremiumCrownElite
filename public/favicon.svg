@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Premium Crown Elite">
+  <defs>
+    <linearGradient id="pceGoldF" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F6E3A6"/>
+      <stop offset="30%" stop-color="#E0BC63"/>
+      <stop offset="66%" stop-color="#C39A32"/>
+      <stop offset="100%" stop-color="#9C7418"/>
+    </linearGradient>
+    <linearGradient id="pceJewelF" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8FF0D6"/>
+      <stop offset="55%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#0A7F5C"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#0B1220"/>
+  <path fill="url(#pceGoldF)"
+        d="M32 11.5 36.4 26.3 48.1 18.2 43.6 41.8 20.4 41.8 15.9 18.2 27.6 26.3Z"/>
+  <path fill="#0B1220" fill-opacity=".18" d="M32 11.5 27.6 26.3 15.9 18.2 20.4 41.8 32 41.8Z"/>
+  <path fill="#FFFFFF" fill-opacity=".12" d="M32 11.5 36.4 26.3 48.1 18.2 43.6 41.8 32 41.8Z"/>
+  <path fill="url(#pceJewelF)" d="M32 7.4 35.8 13.2 32 19 28.2 13.2Z"/>
+  <rect x="18" y="43" width="28" height="7.6" rx="2.4" fill="url(#pceGoldF)"/>
+  <circle cx="32" cy="46.8" r="2" fill="#0B1220" fill-opacity=".4"/>
+</svg>

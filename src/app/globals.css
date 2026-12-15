@@ -1,0 +1,356 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   Premium Crown Elite — design tokens
+   Runtime-overridable brand variables (--vc-*) are set by the platform
+   settings so administrators can restyle the product without a code change.
+   ========================================================================== */
+
+:root {
+  --vc-brand: #f59e0b;
+  --vc-brand-strong: #d97706;
+  --vc-brand-soft: #fef3c7;
+  --vc-accent: #10b981;
+  --vc-accent-strong: #059669;
+  --vc-danger: #e11d48;
+  --vc-ink: #0b1220;
+  --vc-ink-soft: #131d31;
+  --vc-surface: #ffffff;
+  --vc-canvas: #f6f8fb;
+  --vc-line: #e6eaf0;
+  --vc-muted: #64748b;
+  --vc-text: #0f172a;
+
+  /* Crown gold — the signature metallic accent of the brand. */
+  --vc-gold: #c9a227;
+  --vc-gold-soft: #e9cd8a;
+  --vc-gold-deep: #9c7418;
+
+  --vc-radius: 0.875rem;
+  --vc-radius-lg: 1.25rem;
+  --vc-shadow-sm: 0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.06);
+  --vc-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.06);
+  --vc-shadow-lg: 0 2px 4px rgb(15 23 42 / 0.03), 0 12px 32px rgb(15 23 42 / 0.08);
+  --vc-shadow-brand: 0 8px 24px -8px rgb(245 158 11 / 0.45);
+  --vc-shadow-gold: 0 10px 30px -10px rgb(201 162 39 / 0.55);
+}
+
+@theme inline {
+  --color-brand: var(--vc-brand);
+  --color-brand-strong: var(--vc-brand-strong);
+  --color-brand-soft: var(--vc-brand-soft);
+  --color-accent: var(--vc-accent);
+  --color-accent-strong: var(--vc-accent-strong);
+  --color-danger: var(--vc-danger);
+
+  --color-gold: var(--vc-gold);
+  --color-gold-soft: var(--vc-gold-soft);
+  --color-gold-deep: var(--vc-gold-deep);
+
+  --color-ink: var(--vc-ink);
+  --color-ink-soft: var(--vc-ink-soft);
+  --color-surface: var(--vc-surface);
+  --color-canvas: var(--vc-canvas);
+  --color-line: var(--vc-line);
+  --color-muted: var(--vc-muted);
+  --color-body: var(--vc-text);
+
+  --color-surface-2: #f8fafc;
+  --color-surface-3: #f1f5f9;
+
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-cormorant), Georgia, "Times New Roman", serif;
+
+  --radius-card: var(--vc-radius);
+  --radius-panel: var(--vc-radius-lg);
+
+  --shadow-card: var(--vc-shadow);
+  --shadow-panel: var(--vc-shadow-lg);
+  --shadow-brand: var(--vc-shadow-brand);
+  --shadow-gold: var(--vc-shadow-gold);
+
+  --animate-fade-up: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-fade-in: fade-in 0.35s ease-out both;
+  --animate-shimmer: shimmer 1.8s linear infinite;
+  --animate-scale-in: scale-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-pulse-ring: pulse-ring 2.4s ease-out infinite;
+  --animate-crown-breathe: crown-breathe 3.4s ease-in-out infinite;
+  --animate-crown-drip: crown-drip 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  --animate-loader-bar: loader-bar 1.6s ease-in-out infinite;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgb(245 158 11 / 0.35);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgb(245 158 11 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(245 158 11 / 0);
+  }
+}
+
+/* ==========================================================================
+   Brand motion — crown shimmer, breathing mark, falling droplets
+   ========================================================================== */
+
+@keyframes crown-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.045);
+  }
+}
+
+@keyframes crown-drip {
+  0% {
+    transform: translateY(0) scaleY(0.3);
+    opacity: 0;
+  }
+  18% {
+    transform: translateY(2px) scaleY(1);
+    opacity: 1;
+  }
+  70% {
+    transform: translateY(46px) scaleY(1);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(58px) scaleY(0.2);
+    opacity: 0;
+  }
+}
+
+@keyframes loader-bar {
+  0% {
+    transform: translateX(-100%) scaleX(0.35);
+  }
+  50% {
+    transform: translateX(0%) scaleX(0.7);
+  }
+  100% {
+    transform: translateX(100%) scaleX(0.35);
+  }
+}
+
+@keyframes pce-shimmer-sweep {
+  0% {
+    transform: translateX(-140%);
+  }
+  60%,
+  100% {
+    transform: translateX(240%);
+  }
+}
+
+.pce-loader-glow {
+  background:
+    radial-gradient(circle at 50% 38%, rgb(201 162 39 / 0.22), transparent 52%),
+    radial-gradient(circle at 18% 78%, rgb(16 185 129 / 0.1), transparent 48%);
+}
+
+.pce-loader-crown {
+  animation: var(--animate-crown-breathe);
+  filter: drop-shadow(0 18px 38px rgb(201 162 39 / 0.28));
+}
+
+.pce-loader-bar {
+  animation: var(--animate-loader-bar);
+  transform-origin: left center;
+}
+
+.pce-shimmer {
+  animation: pce-shimmer-sweep 3.2s ease-in-out infinite;
+}
+
+.pce-drip {
+  position: absolute;
+  top: 44%;
+  width: 3px;
+  height: 8px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #f6e3a6, rgba(201 162 39, 0));
+  opacity: 0;
+  animation: var(--animate-crown-drip);
+}
+
+.pce-drip-1 {
+  left: 18%;
+  animation-delay: 0.15s;
+}
+
+.pce-drip-2 {
+  left: 50%;
+  animation-delay: 0.75s;
+}
+
+.pce-drip-3 {
+  right: 18%;
+  animation-delay: 1.35s;
+}
+
+/* ==========================================================================
+   Base
+   ========================================================================== */
+
+* {
+  border-color: var(--vc-line);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--vc-canvas);
+  color: var(--vc-text);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--vc-brand) 25%, transparent);
+  color: var(--vc-ink);
+}
+
+/* Financial figures read better with tabular numerals. */
+.tabular,
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Scrollbars — subtle, non-intrusive
+   ========================================================================== */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 9999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8;
+}
+
+/* ==========================================================================
+   Component utilities
+   ========================================================================== */
+
+@utility surface-grid {
+  background-image:
+    linear-gradient(to right, rgb(148 163 184 / 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(148 163 184 / 0.08) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+@utility surface-dots {
+  background-image: radial-gradient(rgb(148 163 184 / 0.22) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+@utility text-gradient-brand {
+  background-image: linear-gradient(
+    100deg,
+    var(--vc-brand) 0%,
+    #fbbf24 42%,
+    #fde68a 100%
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+@utility skeleton {
+  background: linear-gradient(
+    90deg,
+    #eef2f7 25%,
+    #f8fafc 50%,
+    #eef2f7 75%
+  );
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+@utility ring-focus {
+  outline: none;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px color-mix(in srgb, var(--vc-brand) 55%, transparent);
+}
+
+/* ==========================================================================
+   Accessibility
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

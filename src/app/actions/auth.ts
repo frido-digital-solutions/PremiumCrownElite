@@ -1,0 +1,384 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@/lib/supabase/server";
+import { env } from "@/lib/env";
+import { actionFail, actionOk, runAction, type ActionResult } from "@/lib/api";
+import {
+  changePasswordSchema,
+  forgotPasswordSchema,
+  loginSchema,
+  parseWith,
+  registerSchema,
+  resetPasswordSchema,
+} from "@/lib/validation/schemas";
+import { sendTemplatedEmail } from "@/lib/email/send";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { generateAuthLink, findExistingAccount } from "@/lib/services/auth-links";
+import { appUrl, requestOrigin } from "@/lib/services/origin";
+
+/* -------------------------------------------------------------------------- */
+/* Register                                                                    */
+/* -------------------------------------------------------------------------- */
+
+export async function registerAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const parsed = parseWith(registerSchema, {
+      firstName: formData.get("firstName"),
+      lastName: formData.get("lastName"),
+      email: formData.get("email"),
+      phone: formData.get("phone"),
+      country: formData.get("country"),
+      password: formData.get("password"),
+      confirmPassword: formData.get("confirmPassword"),
+      acceptTerms: formData.get("acceptTerms") === "on",
+    });
+
+    if (!parsed.success) {
+      return actionFail("Please correct the highlighted fields.", parsed.errors);
+    }
+
+    const { firstName, lastName, email, phone, country, password } = parsed.data;
+    const origin = await requestOrigin();
+    const admin = createAdminClient();
+
+    // The account is created through the service role so that Supabase never
+    // sends its own confirmation email. Verification is handled entirely by
+    // the platform: we mint a first-party link and deliver it through Brevo.
+    const { error } = await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: false,
+      user_metadata: {
+        first_name: firstName,
+        last_name: lastName,
+        phone,
+        country,
+      },
+    });
+
+    if (error) {
+      const message = error.message.toLowerCase();
+      if (
+        message.includes("already registered") ||
+        message.includes("already been registered") ||
+        message.includes("duplicate")
+      ) {
+        return actionFail(
+          "An account already exists for this email. Try signing in instead.",
+          { email: ["An account already exists for this email"] },
+        );
+      }
+      return actionFail(error.message);
+    }
+
+    const link = await generateAuthLink("signup", email, {
+      next: "/onboarding",
+      password,
+    });
+
+    if (!link) {
+      return actionFail(
+        "We could not prepare your verification email. Please try again in a moment.",
+      );
+    }
+
+    await sendTemplatedEmail({
+      key: "welcome",
+      to: email,
+      name: firstName,
+      vars: {
+        verify_link: `${origin}${link.path}`,
+        date: new Date().toLocaleString("en-US"),
+      },
+    });
+
+    return actionOk(
+      "Your account is ready. We have sent a verification link to your inbox — open it to activate your account and finish setting up your profile.",
+    );
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Login                                                                       */
+/* -------------------------------------------------------------------------- */
+
+export async function loginAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const parsed = parseWith(loginSchema, {
+      email: formData.get("email"),
+      password: formData.get("password"),
+    });
+
+    if (!parsed.success) {
+      return actionFail("Please correct the highlighted fields.", parsed.errors);
+    }
+
+    const supabase = await createClient();
+    const { error } = await supabase.auth.signInWithPassword({
+      email: parsed.data.email,
+      password: parsed.data.password,
+    });
+
+    if (error) {
+      const message = error.message.toLowerCase();
+      if (message.includes("invalid login")) {
+        return actionFail("That email and password combination is not correct.");
+      }
+      if (message.includes("email not confirmed")) {
+        return actionFail(
+          "Please verify your email address before signing in.",
+        );
+      }
+      return actionFail(error.message);
+    }
+
+    redirect("/dashboard");
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Logout                                                                      */
+/* -------------------------------------------------------------------------- */
+
+export async function logoutAction() {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect("/");
+}
+
+/* -------------------------------------------------------------------------- */
+/* Email verification                                                          */
+/* -------------------------------------------------------------------------- */
+
+export async function resendVerificationAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const email = String(formData.get("email") ?? "").trim();
+    if (!email) return actionFail("Enter your email address.");
+
+    const origin = await requestOrigin();
+
+    // Only an address that already has an account gets a link. The lookup
+    // happens first because minting a magic link for an unknown address would
+    // silently create the account.
+    const account = await findExistingAccount(email);
+
+    if (account && !account.isEmailVerified) {
+      // The address already has an account, so the token must be a magic link —
+      // a signup link for an existing address is rejected as a duplicate.
+      const link = await generateAuthLink("magiclink", email, {
+        next: "/onboarding",
+      });
+
+      if (link) {
+        await sendTemplatedEmail({
+          key: "email_verification",
+          to: email,
+          vars: {
+            verify_link: `${origin}${link.path}`,
+            date: new Date().toLocaleString("en-US"),
+          },
+        });
+      } else {
+        console.error("[auth] verification email could not be prepared");
+      }
+    }
+
+    // The response is identical whether or not an account exists, so the form
+    // cannot be used to discover registered addresses.
+    return actionOk("If that address needs verification, a new link is on its way.");
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Password recovery                                                           */
+/* -------------------------------------------------------------------------- */
+
+export async function forgotPasswordAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const parsed = parseWith(forgotPasswordSchema, {
+      email: formData.get("email"),
+    });
+
+    if (!parsed.success) {
+      return actionFail("Please enter a valid email address.", parsed.errors);
+    }
+
+    const email = parsed.data.email;
+    const account = await findExistingAccount(email);
+
+    // The customer is told plainly whether the address is on file. A vague
+    // "if an account exists" message leaves someone who is genuinely waiting
+    // for a link with no idea what went wrong, and it is not a message this
+    // platform should be sending.
+    if (!account) {
+      return actionFail(
+        "We could not find an account with that address. Please check the spelling, or create an account.",
+      );
+    }
+
+    const origin = await requestOrigin();
+    const link = await generateAuthLink("recovery", email);
+
+    if (!link) {
+      console.error("[auth] recovery link could not be generated");
+      return actionFail(
+        "We could not prepare a reset link just now. Please try again in a few minutes.",
+      );
+    }
+
+    const result = await sendTemplatedEmail({
+      key: "password_reset",
+      to: email,
+      userId: account.id,
+      vars: {
+        reset_link: `${origin}${link.path}`,
+        date: new Date().toLocaleString("en-US"),
+      },
+    });
+
+    if (!result.sent) {
+      console.error("[auth] password reset email failed:", result.error);
+      return actionFail(
+        "We could not send the reset email just now. Please try again in a few minutes.",
+      );
+    }
+
+    return actionOk(
+      `A reset link is on its way to ${email}. It can be used once and expires shortly.`,
+    );
+  });
+}
+
+export async function resetPasswordAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const parsed = parseWith(resetPasswordSchema, {
+      password: formData.get("password"),
+      confirmPassword: formData.get("confirmPassword"),
+      confirmChange: formData.get("confirmChange") === "on",
+    });
+
+    if (!parsed.success) {
+      return actionFail("Please correct the highlighted fields.", parsed.errors);
+    }
+
+    const tokenHash = String(formData.get("token_hash") ?? "").trim();
+    if (!tokenHash) {
+      return actionFail(
+        "This reset link is missing its security token. Please request a new one.",
+      );
+    }
+
+    // The recovery token is exchanged for a short-lived session with the
+    // anonymous client, then the password is written through the service
+    // role. No session cookie is issued, so the customer must sign in with
+    // their new password.
+    const anon = createSupabaseClient(env.supabaseUrl, env.supabaseAnonKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+
+    const { data, error: verifyError } = await anon.auth.verifyOtp({
+      type: "recovery",
+      token_hash: tokenHash,
+    });
+
+    if (verifyError || !data.user) {
+      return actionFail(
+        "That reset link is invalid or has expired. Please request a new one.",
+      );
+    }
+
+    const admin = createAdminClient();
+    const { error } = await admin.auth.admin.updateUserById(data.user.id, {
+      password: parsed.data.password,
+    });
+
+    if (error) return actionFail(error.message);
+
+    await sendTemplatedEmail({
+      key: "password_changed",
+      to: data.user.email ?? "",
+      userId: data.user.id,
+      vars: {
+        settings_link: await appUrl("/dashboard/settings"),
+        date: new Date().toLocaleString("en-US"),
+      },
+    });
+
+    return actionOk("Your password has been updated. You can sign in now.");
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Change password (signed in)                                                 */
+/* -------------------------------------------------------------------------- */
+
+export async function changePasswordAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const parsed = parseWith(changePasswordSchema, {
+      currentPassword: formData.get("currentPassword"),
+      password: formData.get("password"),
+      confirmPassword: formData.get("confirmPassword"),
+    });
+
+    if (!parsed.success) {
+      return actionFail("Please correct the highlighted fields.", parsed.errors);
+    }
+
+    const supabase = await createClient();
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) return actionFail("You need to sign in to continue.");
+
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: user.email ?? "",
+      password: parsed.data.currentPassword,
+    });
+
+    if (signInError) {
+      return actionFail("Your current password is not correct.", {
+        currentPassword: ["Your current password is not correct"],
+      });
+    }
+
+    const { error } = await supabase.auth.updateUser({
+      password: parsed.data.password,
+    });
+
+    if (error) return actionFail(error.message);
+
+    await sendTemplatedEmail({
+      key: "password_changed",
+      to: user.email ?? "",
+      userId: user.id,
+      vars: {
+        settings_link: await appUrl("/dashboard/settings"),
+        date: new Date().toLocaleString("en-US"),
+      },
+    });
+
+    return actionOk("Your password has been changed.");
+  });
+}

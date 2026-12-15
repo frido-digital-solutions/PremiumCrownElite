@@ -1,0 +1,614 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getUser } from "@/lib/supabase/server";
+import { actionFail, actionOk, runAction, type ActionResult } from "@/lib/api";
+import {
+  bankDepositSchema,
+  cryptoDepositSchema,
+  giftCardSchema,
+  investmentSchema,
+  parseWith,
+  withdrawalSchema,
+} from "@/lib/validation/schemas";
+import { encryptSecret, lastFour } from "@/lib/services/crypto";
+import { sendTemplatedEmail } from "@/lib/email/send";
+import { getSetting } from "@/lib/services/settings";
+import { env } from "@/lib/env";
+import { appUrl } from "@/lib/services/origin";
+
+/* -------------------------------------------------------------------------- */
+/* Shared helpers                                                             */
+/* -------------------------------------------------------------------------- */
+
+async function currentUser() {
+  const user = await getUser();
+  if (!user) throw new Error("You need to sign in to continue.");
+  return user;
+}
+
+async function displayName(userId: string, fallback: string) {
+  const supabase = createAdminClient();
+  const { data } = await supabase
+    .from("profiles")
+    .select("first_name")
+    .eq("id", userId)
+    .maybeSingle();
+  return data?.first_name || fallback.split("@")[0] || "there";
+}
+
+function reference(prefix: string) {
+  return `${prefix}-${Date.now().toString(36).toUpperCase()}${Math.random()
+    .toString(36)
+    .slice(2, 6)
+    .toUpperCase()}`;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Bank transfer deposit                                                      */
+/* -------------------------------------------------------------------------- */
+
+export async function submitBankDepositAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await currentUser();
+
+    const parsed = parseWith(bankDepositSchema, {
+      bankAccountId: formData.get("bankAccountId"),
+      amount: formData.get("amount"),
+      paymentReference: formData.get("paymentReference") || undefined,
+      evidence: formData.getAll("evidence").filter(Boolean) as string[],
+      notes: formData.get("notes") || undefined,
+    });
+
+    if (!parsed.success) {
+      return actionFail("Please correct the highlighted fields.", parsed.errors);
+    }
+
+    const { bankAccountId, amount, paymentReference, evidence, notes } =
+      parsed.data;
+
+    const supabase = createAdminClient();
+
+    const { data: bankAccount } = await supabase
+      .from("bank_accounts")
+      .select("*, deposit_method:deposit_methods(*)")
+      .eq("id", bankAccountId)
+      .eq("is_active", true)
+      .maybeSingle();
+
+    if (!bankAccount) {
+      return actionFail("That bank account is no longer available.");
+    }
+
+    const ttl = 60 * 24 * 7;
+    const ref = reference("DEP");
+
+    const { error } = await supabase.from("deposit_requests").insert({
+      reference: ref,
+      user_id: user.id,
+      method_type: "bank",
+      deposit_method_id: bankAccount.deposit_method_id,
+      bank_account_id: bankAccountId,
+      amount: Number(amount),
+      currency: bankAccount.currency ?? "USD",
+      payment_reference: paymentReference ?? null,
+      evidence_urls: evidence,
+      notes: notes ?? null,
+      status: "pending",
+      verified_via: "manual",
+      expires_at: new Date(Date.now() + ttl * 60 * 1000).toISOString(),
+    });
+
+    if (error) {
+      console.error("[deposit] insert failed:", error.message);
+      return actionFail(
+        "We could not save your deposit request. Please try again.",
+      );
+    }
+
+    const supportEmail = await getSetting<string>(
+      "support_email",
+      "fridaysimon57@gmail.com",
+    );
+
+    await sendTemplatedEmail({
+      key: "deposit_submitted",
+      to: user.email ?? "",
+      userId: user.id,
+      vars: {
+        reference: ref,
+        amount: Number(amount).toLocaleString("en-US"),
+        currency: bankAccount.currency ?? "USD",
+        method: "Bank transfer",
+        date: new Date().toLocaleString("en-US"),
+        transactions_link: await appUrl("/dashboard/transactions"),
+      },
+    });
+
+    await sendTemplatedEmail({
+      key: "support_ticket_created",
+      to: supportEmail,
+      vars: {
+        reference: ref,
+        subject: `Deposit request ${ref}`,
+        category: "Deposit",
+        priority: "Normal",
+        customer: user.email ?? "",
+        description: `A bank deposit of ${amount} ${bankAccount.currency ?? "USD"} was submitted and is awaiting verification.`,
+        admin_ticket_link: await appUrl("/admin/deposits"),
+      },
+    });
+
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/transactions");
+
+    return actionOk(
+      `Deposit request ${ref} submitted. We will credit your balance once the payment is verified.`,
+    );
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Cryptocurrency deposit                                                     */
+/* -------------------------------------------------------------------------- */
+
+export async function submitCryptoDepositAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await currentUser();
+
+    const parsed = parseWith(cryptoDepositSchema, {
+      cryptoNetworkId: formData.get("cryptoNetworkId"),
+      amount: formData.get("amount"),
+      txHash: formData.get("txHash"),
+      notes: formData.get("notes") || undefined,
+    });
+
+    if (!parsed.success) {
+      return actionFail("Please correct the highlighted fields.", parsed.errors);
+    }
+
+    const { cryptoNetworkId, amount, txHash, notes } = parsed.data;
+
+    const supabase = createAdminClient();
+
+    const { data: network } = await supabase
+      .from("crypto_networks")
+      .select("*")
+      .eq("id", cryptoNetworkId)
+      .eq("is_active", true)
+      .maybeSingle();
+
+    if (!network) {
+      return actionFail("That cryptocurrency network is no longer available.");
+    }
+
+    const { data: existing } = await supabase
+      .from("crypto_verifications")
+      .select("id")
+      .eq("tx_hash", txHash)
+      .maybeSingle();
+
+    if (existing) {
+      return actionFail(
+        "That transaction hash has already been submitted. Contact support if this is a different transaction.",
+        { txHash: ["This hash has already been submitted"] },
+      );
+    }
+
+    const ref = reference("DEP");
+    const expiresAt = new Date(
+      Date.now() + (network.session_ttl_minutes ?? 30) * 60 * 1000,
+    ).toISOString();
+
+    const { data: request, error } = await supabase
+      .from("deposit_requests")
+      .insert({
+        reference: ref,
+        user_id: user.id,
+        method_type: "crypto",
+        deposit_method_id: network.deposit_method_id,
+        crypto_network_id: cryptoNetworkId,
+        amount: Number(amount),
+        currency: "USD",
+        payment_reference: txHash,
+        evidence_urls: [],
+        notes: notes ?? null,
+        status: "pending",
+        verified_via: "blockchain",
+        expires_at: expiresAt,
+      })
+      .select("id")
+      .single();
+
+    if (error) {
+      console.error("[crypto] insert failed:", error.message);
+      return actionFail(
+        "We could not save your deposit request. Please try again.",
+      );
+    }
+
+    await supabase.from("crypto_verifications").insert({
+      deposit_request_id: request.id,
+      asset: network.asset,
+      network: network.network,
+      tx_hash: txHash,
+      required_confirmations: network.confirmations ?? 1,
+      status: "pending",
+    });
+
+    const supportEmail = await getSetting<string>(
+      "support_email",
+      "fridaysimon57@gmail.com",
+    );
+
+    await sendTemplatedEmail({
+      key: "deposit_submitted",
+      to: user.email ?? "",
+      userId: user.id,
+      vars: {
+        reference: ref,
+        amount: Number(amount).toLocaleString("en-US"),
+        currency: "USD",
+        method: `${network.asset} (${network.network})`,
+        date: new Date().toLocaleString("en-US"),
+        transactions_link: await appUrl("/dashboard/transactions"),
+      },
+    });
+
+    await sendTemplatedEmail({
+      key: "support_ticket_created",
+      to: supportEmail,
+      vars: {
+        reference: ref,
+        subject: `Crypto deposit ${ref} — ${network.asset}/${network.network}`,
+        category: "Deposit",
+        priority: "Normal",
+        customer: user.email ?? "",
+        description: `A ${network.asset} deposit of ${amount} was submitted with transaction hash ${txHash}.`,
+        admin_ticket_link: await appUrl("/admin/deposits?method=crypto"),
+      },
+    });
+
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/transactions");
+
+    return actionOk(
+      `Deposit session ${ref} created. We will verify the transaction on the network and credit your balance.`,
+    );
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Gift card exchange                                                         */
+/* -------------------------------------------------------------------------- */
+
+export async function submitGiftCardAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await currentUser();
+
+    const parsed = parseWith(giftCardSchema, {
+      brandId: formData.get("brandId"),
+      cardType: formData.get("cardType") || undefined,
+      denomination: formData.get("denomination") || undefined,
+      cardValue: formData.get("cardValue"),
+      currency: formData.get("currency"),
+      country: formData.get("country") || undefined,
+      cardCode: formData.get("cardCode") || undefined,
+      cardPin: formData.get("cardPin") || undefined,
+      images: formData.getAll("images").filter(Boolean) as string[],
+      additionalInfo: formData.get("additionalInfo") || undefined,
+    });
+
+    if (!parsed.success) {
+      return actionFail("Please correct the highlighted fields.", parsed.errors);
+    }
+
+    const {
+      brandId,
+      cardType,
+      denomination,
+      cardValue,
+      currency,
+      country,
+      cardCode,
+      cardPin,
+      images,
+      additionalInfo,
+    } = parsed.data;
+
+    const supabase = createAdminClient();
+
+    const { data: brand } = await supabase
+      .from("gift_card_brands")
+      .select("*")
+      .eq("id", brandId)
+      .eq("is_active", true)
+      .maybeSingle();
+
+    if (!brand) {
+      return actionFail("That gift card brand is no longer available.");
+    }
+
+    if (brand.requires_code && !cardCode) {
+      return actionFail("Enter the card code.", {
+        cardCode: ["The card code is required for this brand"],
+      });
+    }
+
+    if (images.length < (brand.required_images ?? 1)) {
+      return actionFail(
+        `Upload at least ${brand.required_images} clear photo${brand.required_images === 1 ? "" : "s"} of the card.`,
+        { images: [`At least ${brand.required_images} image is required`] },
+      );
+    }
+
+    const ref = reference("GCE");
+
+    const { error } = await supabase.from("gift_card_exchange_requests").insert({
+      reference: ref,
+      user_id: user.id,
+      brand_id: brandId,
+      card_type: cardType ?? null,
+      denomination: denomination ?? null,
+      card_value: Number(cardValue),
+      currency,
+      country: country ?? null,
+      card_code_encrypted: cardCode ? encryptSecret(cardCode) : null,
+      card_code_last4: lastFour(cardCode),
+      card_pin_encrypted: cardPin ? encryptSecret(cardPin) : null,
+      card_pin_last4: lastFour(cardPin),
+      image_urls: images,
+      additional_info: additionalInfo ?? null,
+      exchange_rate: brand.exchange_rate,
+      status: "pending",
+    });
+
+    if (error) {
+      console.error("[giftcard] insert failed:", error.message);
+      return actionFail(
+        "We could not save your exchange request. Please try again.",
+      );
+    }
+
+    const supportEmail = await getSetting<string>(
+      "support_email",
+      "fridaysimon57@gmail.com",
+    );
+
+    await sendTemplatedEmail({
+      key: "giftcard_submitted",
+      to: user.email ?? "",
+      userId: user.id,
+      vars: {
+        reference: ref,
+        amount: Number(cardValue).toLocaleString("en-US"),
+        currency,
+        brand: brand.name,
+        date: new Date().toLocaleString("en-US"),
+        giftcard_link: await appUrl("/dashboard/gift-cards"),
+      },
+    });
+
+    await sendTemplatedEmail({
+      key: "support_ticket_created",
+      to: supportEmail,
+      vars: {
+        reference: ref,
+        subject: `Gift card exchange ${ref} — ${brand.name}`,
+        category: "Gift card exchange",
+        priority: "Normal",
+        customer: user.email ?? "",
+        description: `A ${brand.name} gift card worth ${cardValue} ${currency} was submitted for review with ${images.length} image(s).`,
+        admin_ticket_link: await appUrl("/admin/gift-cards"),
+      },
+    });
+
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/gift-cards");
+
+    return actionOk(
+      `Exchange request ${ref} submitted. We will verify the card and credit the approved value.`,
+    );
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Investment                                                                 */
+/* -------------------------------------------------------------------------- */
+
+export async function createInvestmentAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await currentUser();
+
+    const parsed = parseWith(investmentSchema, {
+      planId: formData.get("planId"),
+      amount: formData.get("amount"),
+    });
+
+    if (!parsed.success) {
+      return actionFail("Please correct the highlighted fields.", parsed.errors);
+    }
+
+    const { planId, amount } = parsed.data;
+    const supabase = createAdminClient();
+
+    const { data: plan } = await supabase
+      .from("investment_plans")
+      .select("*")
+      .eq("id", planId)
+      .eq("status", "active")
+      .eq("is_public", true)
+      .maybeSingle();
+
+    if (!plan) {
+      return actionFail("That investment plan is not currently available.");
+    }
+
+    const value = Number(amount);
+
+    if (value < Number(plan.min_amount)) {
+      return actionFail(
+        `The minimum investment for ${plan.name} is ${plan.min_amount}.`,
+        { amount: [`Minimum investment is ${plan.min_amount}`] },
+      );
+    }
+    if (plan.max_amount && value > Number(plan.max_amount)) {
+      return actionFail(
+        `The maximum investment for ${plan.name} is ${plan.max_amount}.`,
+        { amount: [`Maximum investment is ${plan.max_amount}`] },
+      );
+    }
+
+    const { data: investmentId, error } = await supabase.rpc(
+      "fn_create_investment",
+      {
+        p_user_id: user.id,
+        p_plan_id: planId,
+        p_amount: value,
+      },
+    );
+
+    if (error) {
+      const message = error.message.replace(/^.*:\s*/, "");
+      return actionFail(
+        message.includes("Insufficient")
+          ? "Your available balance is not enough for this investment."
+          : message || "The investment could not be created.",
+      );
+    }
+
+    const { data: investment } = await supabase
+      .from("investments")
+      .select("reference, expected_maturity_date, expected_return_amount, return_rate_applied")
+      .eq("id", investmentId)
+      .maybeSingle();
+
+    const firstName = await displayName(user.id, user.email ?? "");
+
+    await sendTemplatedEmail({
+      key: "investment_created",
+      to: user.email ?? "",
+      userId: user.id,
+      vars: {
+        reference: investment?.reference ?? "",
+        amount: value.toLocaleString("en-US"),
+        currency: "USD",
+        plan_name: plan.name,
+        rate: `${investment?.return_rate_applied ?? plan.return_rate}%`,
+        maturity: investment
+          ? new Date(investment.expected_maturity_date).toLocaleDateString("en-US")
+          : "",
+        investment_link: await appUrl("/dashboard/investments/${investmentId}"),
+        first_name: firstName,
+      },
+    });
+
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/investments");
+
+    return actionOk(
+      `Your investment of ${value.toLocaleString("en-US")} in ${plan.name} has been created.`,
+    );
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Withdrawal                                                                  */
+/* -------------------------------------------------------------------------- */
+
+export async function submitWithdrawalAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await currentUser();
+
+    const parsed = parseWith(withdrawalSchema, {
+      withdrawalMethodId: formData.get("withdrawalMethodId"),
+      amount: formData.get("amount"),
+      destination: JSON.parse(String(formData.get("destination") ?? "{}")),
+      note: formData.get("note") || undefined,
+    });
+
+    if (!parsed.success) {
+      return actionFail("Please correct the highlighted fields.", parsed.errors);
+    }
+
+    const { withdrawalMethodId, amount, destination, note } = parsed.data;
+    const supabase = createAdminClient();
+
+    const { data: method } = await supabase
+      .from("withdrawal_methods")
+      .select("*")
+      .eq("id", withdrawalMethodId)
+      .eq("is_active", true)
+      .maybeSingle();
+
+    if (!method) {
+      return actionFail("That withdrawal method is no longer available.");
+    }
+
+    const { data: requestId, error } = await supabase.rpc(
+      "fn_request_withdrawal",
+      {
+        p_user_id: user.id,
+        p_method_id: withdrawalMethodId,
+        p_amount: Number(amount),
+        p_destination: destination,
+        p_note: note ?? null,
+      },
+    );
+
+    if (error) {
+      const message = error.message.replace(/^.*:\s*/, "");
+      return actionFail(
+        message.includes("Insufficient")
+          ? "Your available balance is not enough for this withdrawal."
+          : message || "The withdrawal request could not be created.",
+      );
+    }
+
+    const { data: request } = await supabase
+      .from("withdrawal_requests")
+      .select("reference, fee")
+      .eq("id", requestId)
+      .maybeSingle();
+
+    const firstName = await displayName(user.id, user.email ?? "");
+
+    await sendTemplatedEmail({
+      key: "withdrawal_submitted",
+      to: user.email ?? "",
+      userId: user.id,
+      vars: {
+        reference: request?.reference ?? "",
+        amount: Number(amount).toLocaleString("en-US"),
+        fee: Number(request?.fee ?? 0).toLocaleString("en-US"),
+        currency: method.currency,
+        method: method.name,
+        withdrawal_link: await appUrl("/dashboard/withdraw"),
+        first_name: firstName,
+      },
+    });
+
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/withdraw");
+
+    return actionOk(
+      `Withdrawal request ${request?.reference ?? ""} submitted. The amount is reserved while it is processed.`,
+    );
+  });
+}
