@@ -182,9 +182,9 @@ tab staying open.
 
 | Route                         | Schedule     | What it does                                                                                                             |
 | ----------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `/api/cron/investments`       | hourly       | Matures investments whose term has ended and, when automatic settlement is enabled, settles principal and return             |
-| `/api/cron/deposit-sessions`  | every 15 min | Closes deposit sessions whose payment window has passed and tells the customer                                            |
-| `/api/cron/support-reminders` | every 15 min | Emails a customer whose administrator reply has been unread for more than an hour — based on the message's own reading status, and sent only once per message |
+| `/api/cron/investments`       | daily 00:00  | Matures investments whose term has ended and, when automatic settlement is enabled, settles principal and return             |
+| `/api/cron/deposit-sessions`  | daily 01:00  | Closes deposit sessions whose payment window has passed and tells the customer                                            |
+| `/api/cron/support-reminders` | daily 02:00  | Emails a customer whose administrator reply has been unread for more than an hour — based on the message's own reading status, and sent only once per message |
 | `/api/cron/maintenance`       | daily 03:30  | Removes expired console sessions, email logs older than 90 days, and long-read notifications                                 |
 
 `vercel.json` registers these with Vercel Cron. To trigger one by hand:
@@ -195,9 +195,10 @@ curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/inve
 
 `CRON_SECRET` must be set, otherwise the routes refuse to run.
 
-> Vercel's Hobby plan only allows one cron invocation per day. On Hobby, change
-> the schedules in `vercel.json` to a single daily entry, or trigger the routes
-> from an external scheduler.
+> Vercel's Hobby plan only allows one cron invocation per day, and no more
+> than two cron jobs. The committed schedules are daily for that reason. On a
+> Pro plan, raise them back to `0 * * * *` for investments and `*/15 * * * *`
+> for the two customer-facing jobs.
 
 ---
 
@@ -206,10 +207,43 @@ curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/inve
 Nothing is deployed automatically. The steps are yours to take:
 
 1. Commit and push to GitHub.
-2. In Vercel, **Import Project** and select the repository.
+2. In Vercel, **Import Project** and select the repository
+   (`frido-digital-solutions/PremiumCrownElite`). Vercel detects Next.js and
+   the build command on its own — leave **Framework Preset** on *Next.js* and
+   the build command on `npm run build`.
 3. Add every variable from `.env.example` to **Project Settings → Environment
-   Variables** (mark the server-only ones as *Sensitive*).
+   Variables**. Mark the server-only ones as *Sensitive*:
+
+   | Variable | Sensitive | Notes |
+   | --- | --- | --- |
+   | `NEXT_PUBLIC_SUPABASE_URL` | no | Project URL |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | no | Safe in the browser |
+   | `SUPABASE_SERVICE_ROLE_KEY` | **yes** | Never expose to the client |
+   | `NEXT_PUBLIC_APP_URL` | no | Set to the production domain after the first deploy, then redeploy |
+   | `BREVO_API_KEY` | **yes** | Brevo → SMTP & API |
+   | `BREVO_SENDER_NAME` | no | `Premium Crown Elite` |
+   | `BREVO_SENDER_EMAIL` | no | Must be a **verified** sender in Brevo |
+   | `ENCRYPTION_KEY` | **yes** | Must match the value the live database already uses |
+   | `CRON_SECRET` | **yes** | Protects `/api/cron/*` |
+   | `ADMIN_SESSION_TTL_HOURS` | no | Optional, defaults to 12 |
+   | `BLOCKCHAIR_API_KEY` / `ETHERSCAN_API_KEY` / `TRONGRID_API_KEY` | **yes** | Optional; leave empty to require manual crypto verification |
+
 4. Deploy. Vercel reads `vercel.json` and registers the cron jobs.
+
+### After the first deploy
+
+- Set `NEXT_PUBLIC_APP_URL` to the real domain (`https://<your-project>.vercel.app`)
+  and redeploy. Transactional email links are built from the host of the request
+  that produced them, so preview URLs and custom domains already work, but the
+  configured value is what canonical URLs and fallback links use.
+- Open `/admin/login` and change both seeded administrator passwords.
+- Confirm transactional email arrives: request a password reset from
+  `/forgot-password` and check the inbox **and the spam folder**.
+
+> **Email deliverability.** `BREVO_SENDER_EMAIL` must be an address that is
+> added and verified in Brevo → Senders. A bare Gmail address that was never
+> verified is accepted by the API but silently dropped by Gmail and Outlook,
+> so the customer never receives the link they need.
 
 ---
 
