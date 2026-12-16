@@ -22,7 +22,7 @@ export function AdminLoginForm() {
           <TrendingUp className="size-6" aria-hidden />
         </span>
         <h1 className="text-[24px] font-semibold tracking-tight text-body">
-          Vertex Admin
+          Premium Crown Elite
         </h1>
         <p className="mt-1.5 text-[13.5px] text-muted">
           Sign in to the administration console.

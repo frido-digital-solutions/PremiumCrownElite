@@ -196,7 +196,7 @@ export function AdminSidebar({
             <TrendingUp className="size-4" aria-hidden />
           </span>
           <span className="text-[14px] font-semibold tracking-tight text-body">
-            Vertex Admin
+            Premium Crown Elite
           </span>
         </Link>
         <button
@@ -218,7 +218,7 @@ export function AdminSidebar({
             <TrendingUp className="size-4" aria-hidden />
           </span>
           <span className="text-[14px] font-semibold tracking-tight text-white">
-            Vertex Admin
+            Premium Crown Elite
           </span>
         </Link>
 
@@ -245,7 +245,7 @@ export function AdminSidebar({
         >
           <div className="flex h-14 shrink-0 items-center justify-between border-b border-white/10 px-4">
             <span className="text-[14px] font-semibold tracking-tight text-white">
-              Vertex Admin
+              Premium Crown Elite
             </span>
             <button
               type="button"
