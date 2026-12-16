@@ -2,12 +2,20 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { CheckCircle2 } from "lucide-react";
 import { loginAction, resendVerificationAction } from "@/app/actions/auth";
 import { ActionFeedback, FieldErrorText, SubmitButton } from "@/components/auth/form-parts";
 import { Field, Input } from "@/components/ui/input";
 
-export function LoginForm() {
+export function LoginForm({ passwordReset = false }: { passwordReset?: boolean }) {
   const [state, formAction] = useActionState(loginAction, null);
+
+  // The fields are controlled so a failed sign-in never wipes what the
+  // customer typed — they can correct one character and try again.
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  const errors = state?.success === false ? state.fieldErrors : undefined;
 
   return (
     <div>
@@ -15,10 +23,25 @@ export function LoginForm() {
         <h1 className="text-[26px] font-semibold tracking-tight text-body">
           Welcome back
         </h1>
-        <p className="mt-1.5 text-[13.5px] text-muted">
+        <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted">
           Sign in to manage your balances, investments and requests.
         </p>
       </div>
+
+      {passwordReset ? (
+        <p
+          role="status"
+          className="mb-5 flex items-start gap-2.5 rounded-card border border-emerald-200 bg-emerald-50 px-4 py-3 text-[13px] text-emerald-900"
+        >
+          <CheckCircle2
+            className="mt-0.5 size-4 shrink-0 text-accent-strong"
+            aria-hidden
+          />
+          <span>
+            Your password has been updated. Sign in with your new password.
+          </span>
+        </p>
+      ) : null}
 
       <ActionFeedback state={state} />
 
@@ -30,9 +53,12 @@ export function LoginForm() {
             type="email"
             autoComplete="email"
             placeholder="you@example.com"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            invalid={Boolean(errors?.email?.[0])}
             required
           />
-          <FieldErrorText errors={state?.success === false ? state.fieldErrors : undefined} name="email" />
+          <FieldErrorText errors={errors} name="email" />
         </Field>
 
         <Field label="Password" required htmlFor="password">
@@ -42,9 +68,12 @@ export function LoginForm() {
             type="password"
             autoComplete="current-password"
             placeholder="••••••••"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            invalid={Boolean(errors?.password?.[0])}
             required
           />
-          <FieldErrorText errors={state?.success === false ? state.fieldErrors : undefined} name="password" />
+          <FieldErrorText errors={errors} name="password" />
         </Field>
 
         <div className="flex items-center justify-between pt-0.5">

@@ -408,8 +408,27 @@ export interface CryptoNetwork {
   instructions: string | null;
   is_active: boolean;
   display_order: number;
+  logo_url: string | null;
+  brand_color: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface CryptoPaymentSession {
+  id: string;
+  reference: string;
+  amount: number;
+  currency: string;
+  asset: string;
+  network: string;
+  walletAddress: string;
+  expiresAt: string;
+  confirmations: number;
+  instructions: string | null;
+  minAmount: number;
+  maxAmount: number;
+  logoUrl: string | null;
+  brandColor: string | null;
 }
 
 export interface DepositRequest {

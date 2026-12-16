@@ -164,6 +164,11 @@ export function DepositRequestList({ rows }: { rows: AdminDepositRow[] }) {
               requestId={selected.id}
               amount={selected.amount}
               currency={selected.currency}
+              approveDisabledReason={
+                selected.methodType === "crypto" && !selected.paymentReference
+                  ? "This is a payment session. The customer has been shown the receiving address and a payment window, but has not submitted a transaction hash yet. Credit it once the transaction arrives and you have verified it on the network."
+                  : null
+              }
             />
           </div>
         ) : null}

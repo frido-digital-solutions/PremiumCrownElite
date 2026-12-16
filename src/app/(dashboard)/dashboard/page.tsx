@@ -18,6 +18,7 @@ import {
   PortfolioPerformancePanel,
 } from "@/components/dashboard/portfolio-visuals";
 import { PageHeader } from "@/components/dashboard/page-header";
+import { DepositsInProgress } from "@/components/dashboard/deposits-in-progress";
 import { Alert } from "@/components/ui/alert";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -267,6 +268,13 @@ export default async function DashboardPage({
             amount={null}
             href="/dashboard/gift-cards"
           />
+        </div>
+      ) : null}
+
+      {/* Payments in progress */}
+      {pending.deposits.length ? (
+        <div className="mt-4">
+          <DepositsInProgress deposits={pending.deposits} />
         </div>
       ) : null}
 

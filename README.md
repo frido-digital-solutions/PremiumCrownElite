@@ -91,6 +91,7 @@ them twice is safe.
 | 12  | `supabase/migrations/012_brand_premium_crown_elite.sql` | Brand rebrand — company name, tagline, hero copy, legal page and email template text, admin addresses, and the `account_setup_complete` email template |
 | 13  | `supabase/migrations/013_onboarding_progress.sql` | `fn_save_onboarding_progress(uuid,int,jsonb)` — persists each wizard step server-side without ever overwriting a stored answer with an empty value |
 | 14  | `supabase/migrations/014_function_privilege_hardening.sql` | Revokes `PUBLIC`/`anon`/`authenticated` EXECUTE on every `SECURITY DEFINER` function (Postgres grants `PUBLIC` by default, so a plain `REVOKE … FROM anon` leaves the door open) and grants `service_role` only. `fn_user_financial_summary` stays customer-facing and enforces ownership inside the function |
+| 15  | `supabase/migrations/015_payment_rails_admin.sql` | Branding columns on `crypto_networks`, the published catalogue of 14 networks with their logos, windows and limits, the single receiving bank account, and the removal of the last "Vertex Capital" text in the seed data |
 
 When every file has run, the **Schema** section in Supabase should show the
 tables above, and the **SQL Editor** should return no errors.
@@ -163,8 +164,10 @@ recorded by `fn_complete_onboarding` (which also sets `kyc_status = 'pending'`).
 
 ### 5.3 Password reset
 
-1. `forgotPasswordAction` always returns the same generic message — there is no
-   account enumeration.
+1. `forgotPasswordAction` looks the address up and answers plainly: a link is
+   on its way if the account is on file, and *"We could not find an account
+   with that address"* if it is not. The platform's own administrator should
+   never be left guessing whether a customer is waiting for a link.
 2. A recovery token is minted with `admin.auth.admin.generateLink` and emailed
    through the Brevo `password_reset` template, linking to
    `/reset-password?token_hash=…`.
@@ -172,6 +175,14 @@ recorded by `fn_complete_onboarding` (which also sets `kyc_status = 'pending'`).
    **"I confirm this password change"** acknowledgement. The server verifies
    the token with `verifyOtp({ type: "recovery" })`, updates the password, sends
    the `password_changed` email, and issues **no session cookie**.
+4. A successful reset shows a dedicated success screen — *"Your password has
+   been updated"* with a progress bar — and redirects to `/login?reset=success`
+   on its own after four seconds, so the customer is never left on a dead end.
+
+The sign-in form keeps what the customer typed when the credentials are
+wrong: the email and password fields are controlled, so a failed attempt shows
+the reason and the customer can correct a single character and try again
+without retyping everything.
 
 ---
 
@@ -280,12 +291,55 @@ view, and every reveal is written to the activity log.
 
 ### Cryptocurrency deposits
 
-A screenshot is never accepted as proof of payment. When a blockchain API key
-is configured, the administrator console can check a transaction hash against
-the network — Blockchair, Etherscan and TronGrid are supported — and confirm
-the amount that was actually received to the configured address. Without a key,
-the console says so and requires a documented manual verification instead of
-silently approving.
+The platform supports a fixed catalogue of **14 cryptocurrency networks** —
+Bitcoin, Ethereum, Tether (TRC-20 and ERC-20), USD Coin, Tron, Litecoin,
+Bitcoin Cash, Solana, XRP, Dogecoin, Polygon, Dai and Cardano. Their real
+logos are vendored in `public/crypto` (CC0, from the cryptocurrency-icons
+project), so the site never depends on an external image service.
+
+**Publishing a rail (administrator console → Settings → Crypto networks).**
+Each network shows its logo, a receiving-address field, the payment window in
+minutes, the number of confirmations required, the deposit limits, the
+explorer link and the instructions the customer reads. Saving a network stores
+the address and the window; a network is only offered to customers once it
+**has an address** and is **published**. A network cannot be published with an
+empty address — the server refuses it and says why.
+
+**Paying with crypto (customer).** The flow mirrors a wallet application:
+
+1. The customer picks the network from a grid of logos and enters the amount.
+2. The platform opens a **payment session** — a deposit request with an
+   expiry — and shows a *"Setting up your payment"* step while the address is
+   reserved and the QR code is generated.
+3. The customer receives a **QR code of the receiving address** (generated in
+   the browser from the address itself by `src/lib/qr.ts`, so no third party
+   ever sees a wallet address), a copyable address and a **countdown timer**
+   set by the administrator (15 minutes by default, 30 for the slower chains).
+4. The customer sends the funds and submits the transaction hash. The session
+   then leaves the expiry queue and waits for verification.
+
+The rail is kept in the address bar (`/dashboard/deposit?method=crypto`) and
+the open session in `?session=…`, so a customer who refreshes the page comes
+back to the same address and the same countdown instead of starting again.
+
+A screenshot is never accepted as proof of payment. A session without a
+transaction hash **cannot be approved** — the administrator sees *"There is
+nothing to credit yet"* and the server refuses the approval. When a
+blockchain API key is configured, the console can check a transaction hash
+against the network — Blockchair, Etherscan and TronGrid are supported — and
+confirm the amount that was actually received to the configured address.
+Without a key, the console says so and requires a documented manual
+verification instead of silently approving.
+
+### Bank transfers
+
+The platform publishes **one** receiving bank account. In the console it is a
+single editable block (Settings → Bank details) with the values already
+filled in — bank name, account name, account number, routing number, SWIFT,
+IBAN, a **currency chosen from the platform's own currency list**, and the
+instructions the customer reads. There is no identifier to type in by hand and
+no country field. The account stays hidden from customers until it is
+published with a complete account number.
 
 ---
 
@@ -323,7 +377,7 @@ src/
 │   ├── types.ts           Row and API types
 │   └── utils.ts           Formatting helpers
 └── proxy.ts               Session refresh and route guards
-supabase/migrations/        The fourteen SQL files described above
+supabase/migrations/        The fifteen SQL files described above
 ```
 
 ---

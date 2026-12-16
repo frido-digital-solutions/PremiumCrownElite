@@ -5,9 +5,50 @@ import {
   ContentManager,
   type ContentTableConfig,
 } from "@/components/admin/content-manager";
+import {
+  BankDetailsEditor,
+  CryptoNetworksEditor,
+  type CurrencyOption,
+} from "@/components/admin/payment-rails";
 import { SettingsEditor } from "@/components/admin/settings-editor";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAllSettings } from "@/lib/services/settings";
+import type { BankAccount, CryptoNetwork } from "@/lib/types";
+
+/**
+ * The rows sent to the browser. Only the values the forms actually use are
+ * included, so identifiers of other tables never reach the page.
+ */
+type BankDetails = Pick<
+  BankAccount,
+  | "id"
+  | "bank_name"
+  | "account_name"
+  | "account_number"
+  | "routing_number"
+  | "swift_code"
+  | "iban"
+  | "currency"
+  | "instructions"
+  | "is_active"
+>;
+
+type NetworkRow = Pick<
+  CryptoNetwork,
+  | "id"
+  | "asset"
+  | "network"
+  | "wallet_address"
+  | "explorer_url"
+  | "min_amount"
+  | "max_amount"
+  | "confirmations"
+  | "session_ttl_minutes"
+  | "instructions"
+  | "is_active"
+  | "logo_url"
+  | "brand_color"
+>;
 
 export const metadata: Metadata = {
   title: "Platform settings",
@@ -17,12 +58,32 @@ export const metadata: Metadata = {
 const TABS = [
   { value: "settings", label: "General" },
   { value: "gift_card_brands", label: "Gift cards" },
-  { value: "bank_accounts", label: "Bank accounts" },
+  { value: "bank_accounts", label: "Bank details" },
   { value: "crypto_networks", label: "Crypto networks" },
   { value: "withdrawal_methods", label: "Withdrawal methods" },
   { value: "fee_settings", label: "Fees" },
   { value: "currencies", label: "Currencies" },
 ];
+
+function SettingsTabs({ active }: { active: string }) {
+  return (
+    <nav className="mb-5 flex flex-wrap gap-1 border-b border-line" aria-label="Settings sections">
+      {TABS.map((entry) => (
+        <Link
+          key={entry.value}
+          href={`/admin/settings?tab=${entry.value}`}
+          className={
+            entry.value === active
+              ? "relative px-3.5 pb-2.5 pt-2 text-[13px] font-medium text-body after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand"
+              : "px-3.5 pb-2.5 pt-2 text-[13px] font-medium text-muted transition-colors hover:text-body"
+          }
+        >
+          {entry.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
 
 const CONFIGS: Record<string, ContentTableConfig> = {
   gift_card_brands: {
@@ -59,73 +120,6 @@ const CONFIGS: Record<string, ContentTableConfig> = {
       { name: "processing_instructions", label: "Processing instructions", type: "textarea", full: true },
       { name: "requires_code", label: "Card code required", type: "boolean" },
       { name: "requires_pin", label: "PIN required", type: "boolean" },
-      { name: "is_active", label: "Enabled", type: "boolean" },
-      { name: "display_order", label: "Display order", type: "number" },
-    ],
-  },
-  bank_accounts: {
-    table: "bank_accounts",
-    title: "Bank accounts",
-    description: "Receiving accounts customers transfer to.",
-    newLabel: "Add account",
-    columns: [
-      { name: "bank_name", label: "Bank" },
-      { name: "account_name", label: "Account name" },
-      { name: "account_number", label: "Account number" },
-      { name: "currency", label: "Currency" },
-      { name: "is_active", label: "Enabled", format: "boolean" },
-    ],
-    fields: [
-      {
-        name: "deposit_method_id",
-        label: "Deposit method",
-        type: "text",
-        required: true,
-        hint: "UUID of the bank transfer deposit method.",
-      },
-      { name: "bank_name", label: "Bank name", type: "text", required: true },
-      { name: "account_name", label: "Account name", type: "text", required: true },
-      { name: "account_number", label: "Account number", type: "text", required: true },
-      { name: "routing_number", label: "Routing number", type: "text" },
-      { name: "swift_code", label: "SWIFT code", type: "text" },
-      { name: "iban", label: "IBAN", type: "text" },
-      { name: "currency", label: "Currency", type: "text" },
-      { name: "country", label: "Country", type: "text" },
-      { name: "instructions", label: "Instructions", type: "textarea", full: true },
-      { name: "is_active", label: "Enabled", type: "boolean" },
-      { name: "display_order", label: "Display order", type: "number" },
-    ],
-  },
-  crypto_networks: {
-    table: "crypto_networks",
-    title: "Cryptocurrency networks",
-    description: "Receiving addresses for each supported asset and network.",
-    newLabel: "Add network",
-    columns: [
-      { name: "asset", label: "Asset" },
-      { name: "network", label: "Network" },
-      { name: "wallet_address", label: "Wallet address" },
-      { name: "confirmations", label: "Confirmations", format: "number" },
-      { name: "is_active", label: "Enabled", format: "boolean" },
-    ],
-    fields: [
-      {
-        name: "deposit_method_id",
-        label: "Deposit method",
-        type: "text",
-        required: true,
-        hint: "UUID of the cryptocurrency deposit method.",
-      },
-      { name: "asset", label: "Asset", type: "text", required: true },
-      { name: "network", label: "Network", type: "text", required: true },
-      { name: "wallet_address", label: "Wallet address", type: "text", required: true },
-      { name: "qr_code_url", label: "QR code URL", type: "text" },
-      { name: "explorer_url", label: "Explorer URL", type: "text" },
-      { name: "min_amount", label: "Minimum amount", type: "number" },
-      { name: "max_amount", label: "Maximum amount", type: "number" },
-      { name: "confirmations", label: "Confirmations required", type: "number" },
-      { name: "session_ttl_minutes", label: "Session window (minutes)", type: "number" },
-      { name: "instructions", label: "Instructions", type: "textarea", full: true },
       { name: "is_active", label: "Enabled", type: "boolean" },
       { name: "display_order", label: "Display order", type: "number" },
     ],
@@ -316,21 +310,7 @@ export default async function AdminSettingsPage({
           description="Company information, appearance, financial configuration and communication. Every value here is read by the website and the application."
         />
 
-        <nav className="mb-5 flex flex-wrap gap-1 border-b border-line" aria-label="Settings sections">
-          {TABS.map((entry) => (
-            <Link
-              key={entry.value}
-              href={`/admin/settings?tab=${entry.value}`}
-              className={
-                entry.value === tab
-                  ? "relative px-3.5 pb-2.5 pt-2 text-[13px] font-medium text-body after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand"
-                  : "px-3.5 pb-2.5 pt-2 text-[13px] font-medium text-muted transition-colors hover:text-body"
-              }
-            >
-              {entry.label}
-            </Link>
-          ))}
-        </nav>
+        <SettingsTabs active={tab} />
 
         <SettingsEditor
           definitions={SETTING_DEFINITIONS.map((definition) => ({
@@ -339,6 +319,88 @@ export default async function AdminSettingsPage({
           }))}
           values={settings}
         />
+      </>
+    );
+  }
+
+  if (tab === "bank_accounts") {
+    const [accountRes, currencyRes] = await Promise.all([
+      supabase
+        .from("bank_accounts")
+        .select("*")
+        .order("display_order", { ascending: true })
+        .limit(1),
+      supabase
+        .from("currencies")
+        .select("code, name, symbol, is_active")
+        .eq("is_active", true)
+        .order("display_order", { ascending: true }),
+    ]);
+
+    const account = accountRes.data?.[0]
+      ? ({
+          id: accountRes.data[0].id,
+          bank_name: accountRes.data[0].bank_name,
+          account_name: accountRes.data[0].account_name,
+          account_number: accountRes.data[0].account_number,
+          routing_number: accountRes.data[0].routing_number,
+          swift_code: accountRes.data[0].swift_code,
+          iban: accountRes.data[0].iban,
+          currency: accountRes.data[0].currency,
+          instructions: accountRes.data[0].instructions,
+          is_active: accountRes.data[0].is_active,
+        } as BankDetails)
+      : null;
+    const currencies = (currencyRes.data ?? []) as CurrencyOption[];
+
+    return (
+      <>
+        <PageHeader
+          eyebrow="Configuration"
+          title="Payment rails"
+          description="The bank account and cryptocurrency networks customers pay with."
+        />
+
+        <SettingsTabs active={tab} />
+
+        <BankDetailsEditor account={account} currencies={currencies} />
+      </>
+    );
+  }
+
+  if (tab === "crypto_networks") {
+    const { data } = await supabase
+      .from("crypto_networks")
+      .select("*")
+      .order("display_order", { ascending: true });
+
+    const networks = ((data ?? []) as CryptoNetwork[]).map((network) => ({
+      id: network.id,
+      asset: network.asset,
+      network: network.network,
+      wallet_address: network.wallet_address,
+      explorer_url: network.explorer_url,
+      min_amount: network.min_amount,
+      max_amount: network.max_amount,
+      confirmations: network.confirmations,
+      session_ttl_minutes: network.session_ttl_minutes,
+      instructions: network.instructions,
+      is_active: network.is_active,
+      logo_url: network.logo_url,
+      brand_color: network.brand_color,
+    })) as NetworkRow[];
+
+    return (
+      <>
+        <PageHeader
+          eyebrow="Configuration"
+          title="Payment rails"
+          description="The bank account and cryptocurrency networks customers pay with."
+        />
+
+        <SettingsTabs active={tab} />
+
+        <CryptoNetworksEditor networks={networks} />
       </>
     );
   }
@@ -357,21 +419,7 @@ export default async function AdminSettingsPage({
         description="Payment rails, fees and currencies used by the deposit, exchange and withdrawal flows."
       />
 
-      <nav className="mb-5 flex flex-wrap gap-1 border-b border-line" aria-label="Settings sections">
-        {TABS.map((entry) => (
-          <Link
-            key={entry.value}
-            href={`/admin/settings?tab=${entry.value}`}
-            className={
-              entry.value === tab
-                ? "relative px-3.5 pb-2.5 pt-2 text-[13px] font-medium text-body after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand"
-                : "px-3.5 pb-2.5 pt-2 text-[13px] font-medium text-muted transition-colors hover:text-body"
-            }
-          >
-            {entry.label}
-          </Link>
-        ))}
-      </nav>
+      <SettingsTabs active={tab} />
 
       <ContentManager config={config} rows={(data ?? []) as Record<string, unknown>[]} />
     </>

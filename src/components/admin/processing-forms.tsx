@@ -6,7 +6,7 @@ import {
   SubmitButton,
 } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select, Textarea } from "@/components/ui/input";
+import { Field, Input, Textarea } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import type { ActionResult } from "@/lib/api";
 import {
@@ -54,10 +54,13 @@ export function DepositProcessing({
   requestId,
   amount,
   currency,
+  approveDisabledReason,
 }: {
   requestId: string;
   amount: number;
   currency: string;
+  /** Set when the deposit cannot be credited yet, with the reason. */
+  approveDisabledReason?: string | null;
 }) {
   const [decision, setDecision] = useState<"approve" | "decline" | "info">(
     "approve",
@@ -66,6 +69,12 @@ export function DepositProcessing({
 
   return (
     <div className="space-y-4">
+      {approveDisabledReason ? (
+        <Alert tone="warning" title="There is nothing to credit yet">
+          {approveDisabledReason}
+        </Alert>
+      ) : null}
+
       <Field label="Decision" required>
         <div className="flex flex-wrap gap-2">
           {(
@@ -88,6 +97,7 @@ export function DepositProcessing({
                       : "primary"
                   : "secondary"
               }
+              disabled={option.value === "approve" && Boolean(approveDisabledReason)}
               onClick={() => setDecision(option.value)}
             >
               {option.label}
@@ -95,37 +105,6 @@ export function DepositProcessing({
           ))}
         </div>
       </Field>
-
-      {decision === "approve" ? (
-        <Field
-          label="Confirmed amount received"
-          required
-          htmlFor="approvedAmount"
-          hint="The amount actually received, which may differ from the requested amount."
-        >
-          <Input
-            id="approvedAmount"
-            name="amount"
-            type="number"
-            step="0.01"
-            min="0"
-            value={confirmedAmount}
-            onChange={(event) => setConfirmedAmount(event.target.value)}
-            required
-          />
-        </Field>
-      ) : null}
-
-      <Field
-        label="Note"
-        htmlFor="depositNote"
-        hint="Included in the customer email. Internal notes stay on this page."
-      >
-        <Textarea id="depositNote" name="note" rows={3} />
-      </Field>
-
-      <input type="hidden" name="requestId" value={requestId} />
-      <input type="hidden" name="decision" value={decision} />
 
       <AdminActionForm
         action={processDepositAction}
@@ -137,7 +116,40 @@ export function DepositProcessing({
               : "Request information"
         }
         variant={decision === "decline" ? "danger" : "primary"}
-      />
+        className="space-y-4"
+      >
+        {/* Every field the action reads has to live inside the form. */}
+        <input type="hidden" name="requestId" value={requestId} />
+        <input type="hidden" name="decision" value={decision} />
+
+        {decision === "approve" ? (
+          <Field
+            label="Confirmed amount received"
+            required
+            htmlFor="approvedAmount"
+            hint={`The amount actually received (${currency}), which may differ from the requested amount.`}
+          >
+            <Input
+              id="approvedAmount"
+              name="amount"
+              type="number"
+              step="0.01"
+              min="0"
+              value={confirmedAmount}
+              onChange={(event) => setConfirmedAmount(event.target.value)}
+              required
+            />
+          </Field>
+        ) : null}
+
+        <Field
+          label="Note"
+          htmlFor="depositNote"
+          hint="Included in the customer email. Internal notes stay on this page."
+        >
+          <Textarea id="depositNote" name="note" rows={3} />
+        </Field>
+      </AdminActionForm>
     </div>
   );
 }
@@ -194,37 +206,6 @@ export function GiftCardProcessing({
         </div>
       </Field>
 
-      {decision === "approve" ? (
-        <Field
-          label="Approved value to credit"
-          required
-          htmlFor="approvedValue"
-          hint={`Published rate ${exchangeRate.toFixed(2)} — the amount you enter is what is credited.`}
-        >
-          <Input
-            id="approvedValue"
-            name="approvedValue"
-            type="number"
-            step="0.01"
-            min="0"
-            value={approvedValue}
-            onChange={(event) => setApprovedValue(event.target.value)}
-            required
-          />
-        </Field>
-      ) : null}
-
-      <Field
-        label="Note to the customer"
-        htmlFor="giftNote"
-        hint="Shown on their exchange and included in the email."
-      >
-        <Textarea id="giftNote" name="note" rows={3} />
-      </Field>
-
-      <input type="hidden" name="requestId" value={requestId} />
-      <input type="hidden" name="decision" value={decision} />
-
       <AdminActionForm
         action={processGiftCardAction}
         submitLabel={
@@ -235,7 +216,39 @@ export function GiftCardProcessing({
               : "Request information"
         }
         variant={decision === "decline" ? "danger" : "primary"}
-      />
+        className="space-y-4"
+      >
+        <input type="hidden" name="requestId" value={requestId} />
+        <input type="hidden" name="decision" value={decision} />
+
+        {decision === "approve" ? (
+          <Field
+            label="Approved value to credit"
+            required
+            htmlFor="approvedValue"
+            hint={`Published rate ${exchangeRate.toFixed(2)} — the amount you enter is what is credited (${currency}).`}
+          >
+            <Input
+              id="approvedValue"
+              name="approvedValue"
+              type="number"
+              step="0.01"
+              min="0"
+              value={approvedValue}
+              onChange={(event) => setApprovedValue(event.target.value)}
+              required
+            />
+          </Field>
+        ) : null}
+
+        <Field
+          label="Note to the customer"
+          htmlFor="giftNote"
+          hint="Shown on their exchange and included in the email."
+        >
+          <Textarea id="giftNote" name="note" rows={3} />
+        </Field>
+      </AdminActionForm>
     </div>
   );
 }
@@ -302,50 +315,51 @@ export function WithdrawalProcessing({
         </div>
       </Field>
 
-      {decision === "paid" ? (
-        <>
-          <Field
-            label="Payment reference"
-            required
-            htmlFor="paymentReference"
-            hint="The reference from the bank or blockchain transfer."
-          >
-            <Input
-              id="paymentReference"
-              name="paymentReference"
-              value={paymentReference}
-              onChange={(event) => setPaymentReference(event.target.value)}
-              placeholder="e.g. TXN-88213-0042"
-              required
-            />
-          </Field>
-          <Alert tone="warning" title="This settles the funds">
-            Marking a withdrawal as paid removes the reserved amount from the
-            customer&apos;s balance. Only do this once the payout has actually
-            been sent.
-          </Alert>
-        </>
-      ) : null}
-
-      {decision === "decline" ? (
-        <Alert tone="info" title="The reserved amount will be returned">
-          Declining releases the reserved principal and the fee back to the
-          customer&apos;s available balance.
-        </Alert>
-      ) : null}
-
-      <Field label="Note" htmlFor="withdrawalNote">
-        <Textarea id="withdrawalNote" name="note" rows={3} />
-      </Field>
-
-      <input type="hidden" name="requestId" value={requestId} />
-      <input type="hidden" name="decision" value={decision} />
-
       <AdminActionForm
         action={processWithdrawalAction}
         submitLabel={labels[decision]}
         variant={decision === "decline" ? "danger" : "primary"}
-      />
+        className="space-y-4"
+      >
+        <input type="hidden" name="requestId" value={requestId} />
+        <input type="hidden" name="decision" value={decision} />
+
+        {decision === "paid" ? (
+          <>
+            <Field
+              label="Payment reference"
+              required
+              htmlFor="paymentReference"
+              hint="The reference from the bank or blockchain transfer."
+            >
+              <Input
+                id="paymentReference"
+                name="paymentReference"
+                value={paymentReference}
+                onChange={(event) => setPaymentReference(event.target.value)}
+                placeholder="e.g. TXN-88213-0042"
+                required
+              />
+            </Field>
+            <Alert tone="warning" title="This settles the funds">
+              Marking a withdrawal as paid removes the reserved amount from the
+              customer&apos;s balance. Only do this once the payout has actually
+              been sent.
+            </Alert>
+          </>
+        ) : null}
+
+        {decision === "decline" ? (
+          <Alert tone="info" title="The reserved amount will be returned">
+            Declining releases the reserved principal and the fee back to the
+            customer&apos;s available balance.
+          </Alert>
+        ) : null}
+
+        <Field label="Note" htmlFor="withdrawalNote">
+          <Textarea id="withdrawalNote" name="note" rows={3} />
+        </Field>
+      </AdminActionForm>
     </div>
   );
 }
@@ -414,22 +428,23 @@ export function InvestmentProcessing({
         </div>
       </Field>
 
-      <Field label="Note" htmlFor="investmentNote">
-        <Textarea id="investmentNote" name="note" rows={3} />
-      </Field>
-
-      <input type="hidden" name="investmentId" value={investmentId} />
-      <input
-        id={`investment-decision-${investmentId}`}
-        type="hidden"
-        name="decision"
-        defaultValue={options[0]}
-      />
-
       <AdminActionForm
         action={processInvestmentAction}
         submitLabel="Apply decision"
-      />
+        className="space-y-4"
+      >
+        <input type="hidden" name="investmentId" value={investmentId} />
+        <input
+          id={`investment-decision-${investmentId}`}
+          type="hidden"
+          name="decision"
+          defaultValue={options[0]}
+        />
+
+        <Field label="Note" htmlFor="investmentNote">
+          <Textarea id="investmentNote" name="note" rows={3} />
+        </Field>
+      </AdminActionForm>
     </div>
   );
 }

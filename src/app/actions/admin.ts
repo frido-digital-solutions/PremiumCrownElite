@@ -55,6 +55,17 @@ export async function processDepositAction(
         return actionFail("Enter the amount that was actually received.");
       }
 
+      // A cryptocurrency session is created before the customer has paid. It
+      // must never be credited until the transaction hash has been submitted.
+      if (
+        request.method_type === "crypto" &&
+        !String(request.payment_reference ?? "").trim()
+      ) {
+        return actionFail(
+          "This deposit session has no transaction hash yet, so the payment has not been made. Ask the customer to submit the hash first.",
+        );
+      }
+
       const { error } = await supabase.rpc("fn_process_deposit_approval", {
         p_request_id: requestId,
         p_approved_amount: amount,
@@ -1001,8 +1012,6 @@ const WRITABLE_TABLES = [
   "gift_card_brands",
   "withdrawal_methods",
   "deposit_methods",
-  "bank_accounts",
-  "crypto_networks",
   "fee_settings",
   "currencies",
   "email_templates",
@@ -1097,6 +1106,234 @@ export async function saveContentAction(
     revalidatePath("/admin/partners");
 
     return actionOk("Saved successfully.");
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Payment rails                                                               */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Saves the single receiving bank account.
+ *
+ * The platform publishes one set of receiving details, so this is an edit of
+ * one record rather than a list. The deposit method is resolved from its slug
+ * internally — an administrator never has to type a foreign key.
+ */
+export async function saveBankDetailsAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const admin = await requireAdmin("content.write");
+
+    const bankName = String(formData.get("bankName") ?? "").trim();
+    const accountName = String(formData.get("accountName") ?? "").trim();
+    const accountNumber = String(formData.get("accountNumber") ?? "").trim();
+    const routingNumber = String(formData.get("routingNumber") ?? "").trim();
+    const swiftCode = String(formData.get("swiftCode") ?? "").trim();
+    const iban = String(formData.get("iban") ?? "").trim();
+    const currency = String(formData.get("currency") ?? "").trim().toUpperCase();
+    const instructions = String(formData.get("instructions") ?? "").trim();
+    const isActive =
+      formData.get("isActive") === "on" ||
+      formData.get("isActive") === "true";
+
+    if (!bankName) return actionFail("Enter the name of the receiving bank.");
+    if (!accountName) return actionFail("Enter the name on the account.");
+    if (!currency) return actionFail("Choose the currency you receive in.");
+    if (isActive && !accountNumber) {
+      return actionFail(
+        "Enter the account number before publishing these details to customers.",
+      );
+    }
+
+    const supabase = createAdminClient();
+
+    const { data: method, error: methodError } = await supabase
+      .from("deposit_methods")
+      .select("id")
+      .eq("slug", "bank-transfer")
+      .maybeSingle();
+
+    if (methodError) {
+      return actionFail(
+        methodError.message.replace(/^.*:\s*/, "") ||
+          "The bank transfer method could not be read.",
+      );
+    }
+    if (!method) {
+      return actionFail(
+        "The bank transfer deposit method is missing from the platform. Restore it in Deposit methods before saving.",
+      );
+    }
+
+    const payload = {
+      bank_name: bankName,
+      account_name: accountName,
+      account_number: accountNumber,
+      routing_number: routingNumber || null,
+      swift_code: swiftCode || null,
+      iban: iban || null,
+      currency,
+      instructions: instructions || null,
+      is_active: isActive,
+      updated_at: new Date().toISOString(),
+    };
+
+    const { data: existing } = await supabase
+      .from("bank_accounts")
+      .select("id")
+      .eq("deposit_method_id", method.id)
+      .order("display_order", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    if (existing) {
+      const { error } = await supabase
+        .from("bank_accounts")
+        .update(payload)
+        .eq("id", existing.id);
+      if (error) {
+        return actionFail(error.message.replace(/^.*:\s*/, ""));
+      }
+    } else {
+      const { error } = await supabase
+        .from("bank_accounts")
+        .insert({ ...payload, deposit_method_id: method.id, display_order: 1 });
+      if (error) {
+        return actionFail(error.message.replace(/^.*:\s*/, ""));
+      }
+    }
+
+    await fn_logActivity({
+      adminId: admin.id,
+      action: "bank_details.update",
+      entityType: "bank_accounts",
+      description: isActive
+        ? "Saved and published the receiving bank details"
+        : "Saved the receiving bank details",
+      meta: { currency, published: isActive },
+    });
+
+    revalidatePath("/admin/settings");
+    revalidatePath("/dashboard/deposit");
+
+    return actionOk(
+      isActive
+        ? "Bank details saved and published to customers."
+        : "Bank details saved. Publish them to show them to customers.",
+    );
+  });
+}
+
+/**
+ * Saves one cryptocurrency network: the receiving address, the payment window
+ * and the limits the customer is held to.
+ */
+export async function saveCryptoNetworkAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const admin = await requireAdmin("content.write");
+
+    const id = String(formData.get("id") ?? "");
+    const walletAddress = String(formData.get("walletAddress") ?? "").trim();
+    const sessionTtlMinutes = Number(formData.get("sessionTtlMinutes") ?? 0);
+    const confirmations = Number(formData.get("confirmations") ?? 0);
+    const minAmount = String(formData.get("minAmount") ?? "").trim();
+    const maxAmount = String(formData.get("maxAmount") ?? "").trim();
+    const explorerUrl = String(formData.get("explorerUrl") ?? "").trim();
+    const instructions = String(formData.get("instructions") ?? "").trim();
+    const isActive =
+      formData.get("isActive") === "on" ||
+      formData.get("isActive") === "true";
+
+    if (!id) return actionFail("That network could not be identified.");
+
+    if (!Number.isFinite(sessionTtlMinutes) || sessionTtlMinutes < 1) {
+      return actionFail("The payment window must be at least 1 minute.");
+    }
+    if (sessionTtlMinutes > 1440) {
+      return actionFail("The payment window cannot be longer than 24 hours.");
+    }
+    if (!Number.isFinite(confirmations) || confirmations < 1) {
+      return actionFail("At least 1 confirmation is required.");
+    }
+    if (walletAddress.length > 200) {
+      return actionFail("That receiving address is too long to be a wallet address.");
+    }
+    if (isActive && !walletAddress) {
+      return actionFail(
+        "Add the receiving address before publishing this network to customers.",
+      );
+    }
+
+    const parsedMin = minAmount ? Number(minAmount) : null;
+    const parsedMax = maxAmount ? Number(maxAmount) : null;
+    if (parsedMin !== null && (!Number.isFinite(parsedMin) || parsedMin < 0)) {
+      return actionFail("The minimum amount is not a valid number.");
+    }
+    if (parsedMax !== null && (!Number.isFinite(parsedMax) || parsedMax <= 0)) {
+      return actionFail("The maximum amount is not a valid number.");
+    }
+    if (
+      parsedMin !== null &&
+      parsedMax !== null &&
+      parsedMin > parsedMax
+    ) {
+      return actionFail("The minimum amount cannot be larger than the maximum.");
+    }
+
+    const supabase = createAdminClient();
+
+    const { data: network } = await supabase
+      .from("crypto_networks")
+      .select("asset, network")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (!network) return actionFail("That network no longer exists.");
+
+    const { error } = await supabase
+      .from("crypto_networks")
+      .update({
+        wallet_address: walletAddress,
+        session_ttl_minutes: Math.round(sessionTtlMinutes),
+        confirmations: Math.round(confirmations),
+        min_amount: parsedMin,
+        max_amount: parsedMax,
+        explorer_url: explorerUrl || null,
+        instructions: instructions || null,
+        is_active: isActive,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", id);
+
+    if (error) return actionFail(error.message.replace(/^.*:\s*/, ""));
+
+    await fn_logActivity({
+      adminId: admin.id,
+      action: "crypto_network.update",
+      entityType: "crypto_networks",
+      entityId: id,
+      description: `Saved the ${network.asset} (${network.network}) receiving details`,
+      meta: {
+        published: isActive,
+        windowMinutes: Math.round(sessionTtlMinutes),
+        addressPublished: Boolean(walletAddress),
+      },
+    });
+
+    revalidatePath("/admin/settings");
+    revalidatePath("/dashboard/deposit");
+
+    return actionOk(
+      isActive
+        ? `${network.asset} on ${network.network} is published to customers.`
+        : `${network.asset} on ${network.network} saved. Publish it to show it to customers.`,
+    );
   });
 }
 

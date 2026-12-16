@@ -6,7 +6,8 @@ import { getUser } from "@/lib/supabase/server";
 import { actionFail, actionOk, runAction, type ActionResult } from "@/lib/api";
 import {
   bankDepositSchema,
-  cryptoDepositSchema,
+  cryptoSessionSchema,
+  cryptoTxHashSchema,
   giftCardSchema,
   investmentSchema,
   parseWith,
@@ -17,6 +18,7 @@ import { sendTemplatedEmail } from "@/lib/email/send";
 import { getSetting } from "@/lib/services/settings";
 import { env } from "@/lib/env";
 import { appUrl } from "@/lib/services/origin";
+import type { CryptoPaymentSession } from "@/lib/types";
 
 /* -------------------------------------------------------------------------- */
 /* Shared helpers                                                             */
@@ -59,6 +61,7 @@ export async function submitBankDepositAction(
     const parsed = parseWith(bankDepositSchema, {
       bankAccountId: formData.get("bankAccountId"),
       amount: formData.get("amount"),
+      currency: formData.get("currency"),
       paymentReference: formData.get("paymentReference") || undefined,
       evidence: formData.getAll("evidence").filter(Boolean) as string[],
       notes: formData.get("notes") || undefined,
@@ -68,8 +71,19 @@ export async function submitBankDepositAction(
       return actionFail("Please correct the highlighted fields.", parsed.errors);
     }
 
-    const { bankAccountId, amount, paymentReference, evidence, notes } =
+    const { bankAccountId, amount, currency, paymentReference, evidence, notes } =
       parsed.data;
+
+    const { data: currencyRow } = await createAdminClient()
+      .from("currencies")
+      .select("code")
+      .eq("code", currency)
+      .eq("is_active", true)
+      .maybeSingle();
+
+    if (!currencyRow) {
+      return actionFail("Choose a currency the platform supports.");
+    }
 
     const supabase = createAdminClient();
 
@@ -94,7 +108,7 @@ export async function submitBankDepositAction(
       deposit_method_id: bankAccount.deposit_method_id,
       bank_account_id: bankAccountId,
       amount: Number(amount),
-      currency: bankAccount.currency ?? "USD",
+      currency: currencyRow.code,
       payment_reference: paymentReference ?? null,
       evidence_urls: evidence,
       notes: notes ?? null,
@@ -122,7 +136,7 @@ export async function submitBankDepositAction(
       vars: {
         reference: ref,
         amount: Number(amount).toLocaleString("en-US"),
-        currency: bankAccount.currency ?? "USD",
+        currency: currencyRow.code,
         method: "Bank transfer",
         date: new Date().toLocaleString("en-US"),
         transactions_link: await appUrl("/dashboard/transactions"),
@@ -138,7 +152,7 @@ export async function submitBankDepositAction(
         category: "Deposit",
         priority: "Normal",
         customer: user.email ?? "",
-        description: `A bank deposit of ${amount} ${bankAccount.currency ?? "USD"} was submitted and is awaiting verification.`,
+        description: `A bank deposit of ${amount} ${currencyRow.code} was submitted and is awaiting verification.`,
         admin_ticket_link: await appUrl("/admin/deposits"),
       },
     });
@@ -156,17 +170,24 @@ export async function submitBankDepositAction(
 /* Cryptocurrency deposit                                                     */
 /* -------------------------------------------------------------------------- */
 
-export async function submitCryptoDepositAction(
-  _prev: ActionResult | null,
+/**
+ * Opens a cryptocurrency payment session.
+ *
+ * Nothing is credited here. The customer receives the receiving address, a
+ * QR code and a payment window; they send the funds themselves and then
+ * submit the transaction hash against the session.
+ */
+export async function startCryptoDepositAction(
+  _prev: ActionResult<CryptoPaymentSession> | null,
   formData: FormData,
-): Promise<ActionResult> {
+): Promise<ActionResult<CryptoPaymentSession>> {
   return runAction(async () => {
     const user = await currentUser();
 
-    const parsed = parseWith(cryptoDepositSchema, {
+    const parsed = parseWith(cryptoSessionSchema, {
       cryptoNetworkId: formData.get("cryptoNetworkId"),
       amount: formData.get("amount"),
-      txHash: formData.get("txHash"),
+      currency: formData.get("currency"),
       notes: formData.get("notes") || undefined,
     });
 
@@ -174,9 +195,20 @@ export async function submitCryptoDepositAction(
       return actionFail("Please correct the highlighted fields.", parsed.errors);
     }
 
-    const { cryptoNetworkId, amount, txHash, notes } = parsed.data;
+    const { cryptoNetworkId, amount, currency } = parsed.data;
 
     const supabase = createAdminClient();
+
+    const { data: currencyRow } = await supabase
+      .from("currencies")
+      .select("code")
+      .eq("code", currency)
+      .eq("is_active", true)
+      .maybeSingle();
+
+    if (!currencyRow) {
+      return actionFail("Choose a currency the platform supports.");
+    }
 
     const { data: network } = await supabase
       .from("crypto_networks")
@@ -187,6 +219,154 @@ export async function submitCryptoDepositAction(
 
     if (!network) {
       return actionFail("That cryptocurrency network is no longer available.");
+    }
+
+    const walletAddress = String(network.wallet_address ?? "").trim();
+    if (!walletAddress) {
+      return actionFail(
+        "The receiving address for this network has not been published yet.",
+      );
+    }
+
+    const platformMin = Number(
+      await getSetting<number>("deposit_min_amount", 10),
+    );
+    const platformMax = Number(
+      await getSetting<number>("deposit_max_amount", 1_000_000),
+    );
+
+    const minAmount = Math.max(platformMin, Number(network.min_amount ?? platformMin));
+    const maxAmount = Math.min(platformMax, Number(network.max_amount ?? platformMax));
+
+    if (amount < minAmount) {
+      return actionFail(
+        `The minimum deposit on ${network.network} is ${minAmount.toLocaleString("en-US")} USD.`,
+        { amount: [`Enter at least ${minAmount.toLocaleString("en-US")}`] },
+      );
+    }
+    if (amount > maxAmount) {
+      return actionFail(
+        `The maximum deposit on ${network.network} is ${maxAmount.toLocaleString("en-US")} USD.`,
+        { amount: [`Enter no more than ${maxAmount.toLocaleString("en-US")}`] },
+      );
+    }
+
+    // Any earlier session for this network is closed so a customer never has
+    // two live addresses to pay.
+    await supabase
+      .from("deposit_requests")
+      .update({ status: "expired", updated_at: new Date().toISOString() })
+      .eq("user_id", user.id)
+      .eq("crypto_network_id", cryptoNetworkId)
+      .eq("status", "pending")
+      .is("payment_reference", null);
+
+    const ref = reference("CRY");
+    const windowMinutes = Math.max(1, network.session_ttl_minutes ?? 15);
+    const expiresAt = new Date(
+      Date.now() + windowMinutes * 60 * 1000,
+    ).toISOString();
+
+    const { data: request, error } = await supabase
+      .from("deposit_requests")
+      .insert({
+        reference: ref,
+        user_id: user.id,
+        method_type: "crypto",
+        deposit_method_id: network.deposit_method_id,
+        crypto_network_id: cryptoNetworkId,
+        amount: Number(amount),
+        currency: currencyRow.code,
+        payment_reference: null,
+        evidence_urls: [],
+        status: "pending",
+        verified_via: "blockchain",
+        expires_at: expiresAt,
+      })
+      .select("id")
+      .single();
+
+    if (error) {
+      console.error("[crypto] session failed:", error.message);
+      return actionFail(
+        "We could not start your payment session. Please try again in a moment.",
+      );
+    }
+
+    revalidatePath("/dashboard/deposit");
+
+    return actionOk("Your payment session is ready.", {
+      id: request.id,
+      reference: ref,
+      amount: Number(amount),
+      currency: currencyRow.code,
+      asset: network.asset,
+      network: network.network,
+      walletAddress,
+      expiresAt,
+      confirmations: network.confirmations ?? 1,
+      instructions: network.instructions ?? null,
+      minAmount,
+      maxAmount,
+      logoUrl: network.logo_url ?? null,
+      brandColor: network.brand_color ?? null,
+    });
+  });
+}
+
+/**
+ * Attaches a transaction hash to an open cryptocurrency payment session.
+ *
+ * The session leaves the expiry queue once the customer has paid, so the
+ * payment waits for verification instead of timing out.
+ */
+export async function submitCryptoTxHashAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await currentUser();
+
+    const parsed = parseWith(cryptoTxHashSchema, {
+      depositRequestId: formData.get("depositRequestId"),
+      txHash: formData.get("txHash"),
+      evidence: formData.getAll("evidence").filter(Boolean) as string[],
+      notes: formData.get("notes") || undefined,
+    });
+
+    if (!parsed.success) {
+      return actionFail("Please correct the highlighted fields.", parsed.errors);
+    }
+
+    const { depositRequestId, txHash, evidence, notes } = parsed.data;
+
+    const supabase = createAdminClient();
+
+    const { data: request } = await supabase
+      .from("deposit_requests")
+      .select("*")
+      .eq("id", depositRequestId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (!request) {
+      return actionFail("That payment session could not be found.");
+    }
+    if (request.method_type !== "crypto") {
+      return actionFail("That is not a cryptocurrency payment session.");
+    }
+    if (String(request.payment_reference ?? "").trim()) {
+      return actionFail(
+        "A transaction hash has already been submitted for this session.",
+      );
+    }
+    if (request.status === "expired") {
+      return actionFail(
+        "This payment window has closed. Please start a new payment session.",
+      );
+    }
+    if (request.status !== "pending") {
+      return actionFail("This payment session is no longer open.");
     }
 
     const { data: existing } = await supabase
@@ -202,44 +382,36 @@ export async function submitCryptoDepositAction(
       );
     }
 
-    const ref = reference("DEP");
-    const expiresAt = new Date(
-      Date.now() + (network.session_ttl_minutes ?? 30) * 60 * 1000,
-    ).toISOString();
+    const { data: network } = await supabase
+      .from("crypto_networks")
+      .select("asset, network, confirmations")
+      .eq("id", request.crypto_network_id)
+      .maybeSingle();
 
-    const { data: request, error } = await supabase
+    const { error: updateError } = await supabase
       .from("deposit_requests")
-      .insert({
-        reference: ref,
-        user_id: user.id,
-        method_type: "crypto",
-        deposit_method_id: network.deposit_method_id,
-        crypto_network_id: cryptoNetworkId,
-        amount: Number(amount),
-        currency: "USD",
+      .update({
         payment_reference: txHash,
-        evidence_urls: [],
-        notes: notes ?? null,
-        status: "pending",
-        verified_via: "blockchain",
-        expires_at: expiresAt,
+        expires_at: null,
+        evidence_urls: evidence?.length ? evidence : request.evidence_urls,
+        notes: notes ?? request.notes,
+        updated_at: new Date().toISOString(),
       })
-      .select("id")
-      .single();
+      .eq("id", depositRequestId);
 
-    if (error) {
-      console.error("[crypto] insert failed:", error.message);
+    if (updateError) {
       return actionFail(
-        "We could not save your deposit request. Please try again.",
+        updateError.message.replace(/^.*:\s*/, "") ||
+          "We could not record your transaction hash.",
       );
     }
 
     await supabase.from("crypto_verifications").insert({
-      deposit_request_id: request.id,
-      asset: network.asset,
-      network: network.network,
+      deposit_request_id: depositRequestId,
+      asset: network?.asset ?? "Crypto",
+      network: network?.network ?? "",
       tx_hash: txHash,
-      required_confirmations: network.confirmations ?? 1,
+      required_confirmations: network?.confirmations ?? 1,
       status: "pending",
     });
 
@@ -248,15 +420,18 @@ export async function submitCryptoDepositAction(
       "fridaysimon57@gmail.com",
     );
 
+    const asset = network?.asset ?? "Crypto";
+    const networkName = network?.network ?? "";
+
     await sendTemplatedEmail({
       key: "deposit_submitted",
       to: user.email ?? "",
       userId: user.id,
       vars: {
-        reference: ref,
-        amount: Number(amount).toLocaleString("en-US"),
-        currency: "USD",
-        method: `${network.asset} (${network.network})`,
+        reference: request.reference,
+        amount: Number(request.amount).toLocaleString("en-US"),
+        currency: request.currency,
+        method: `${asset} (${networkName})`,
         date: new Date().toLocaleString("en-US"),
         transactions_link: await appUrl("/dashboard/transactions"),
       },
@@ -266,21 +441,22 @@ export async function submitCryptoDepositAction(
       key: "support_ticket_created",
       to: supportEmail,
       vars: {
-        reference: ref,
-        subject: `Crypto deposit ${ref} — ${network.asset}/${network.network}`,
+        reference: request.reference,
+        subject: `Crypto deposit ${request.reference} — ${asset}/${networkName}`,
         category: "Deposit",
         priority: "Normal",
         customer: user.email ?? "",
-        description: `A ${network.asset} deposit of ${amount} was submitted with transaction hash ${txHash}.`,
+        description: `A ${asset} deposit of ${request.amount} was submitted with transaction hash ${txHash}.`,
         admin_ticket_link: await appUrl("/admin/deposits?method=crypto"),
       },
     });
 
     revalidatePath("/dashboard");
     revalidatePath("/dashboard/transactions");
+    revalidatePath("/dashboard/deposit");
 
     return actionOk(
-      `Deposit session ${ref} created. We will verify the transaction on the network and credit your balance.`,
+      `Payment submitted. We are verifying the transaction on the ${networkName} network and will credit your balance once it is confirmed.`,
     );
   });
 }

@@ -186,6 +186,7 @@ export const contactFormSchema = z.object({
 export const bankDepositSchema = z.object({
   bankAccountId: uuidSchema,
   amount: amountSchema,
+  currency: z.string().trim().min(3).max(10),
   paymentReference: z.string().trim().max(120).optional(),
   evidence: z.array(z.string()).min(1, "Upload your payment evidence"),
   notes: z.string().trim().max(1000).optional(),
@@ -195,6 +196,22 @@ export const cryptoDepositSchema = z.object({
   cryptoNetworkId: uuidSchema,
   amount: amountSchema,
   txHash: z.string().trim().min(8, "Enter the transaction hash").max(200),
+  notes: z.string().trim().max(1000).optional(),
+});
+
+/** Opening a cryptocurrency payment session, before any money has moved. */
+export const cryptoSessionSchema = z.object({
+  cryptoNetworkId: uuidSchema,
+  amount: amountSchema,
+  currency: z.string().trim().min(3).max(10),
+  notes: z.string().trim().max(1000).optional(),
+});
+
+/** Attaching the transaction hash to an open cryptocurrency payment session. */
+export const cryptoTxHashSchema = z.object({
+  depositRequestId: uuidSchema,
+  txHash: z.string().trim().min(8, "Enter the transaction hash").max(200),
+  evidence: z.array(z.string()).optional(),
   notes: z.string().trim().max(1000).optional(),
 });
 
