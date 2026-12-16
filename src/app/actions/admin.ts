@@ -1067,7 +1067,6 @@ export async function updateTicketStatusAction(
 
 const WRITABLE_TABLES = [
   "services",
-  "partnerships",
   "testimonials",
   "faqs",
   "legal_pages",
@@ -1167,7 +1166,6 @@ export async function saveContentAction(
     revalidatePath("/admin/content");
     revalidatePath("/admin/settings");
     revalidatePath("/admin/plans");
-    revalidatePath("/admin/partners");
 
     return actionOk("Saved successfully.");
   });

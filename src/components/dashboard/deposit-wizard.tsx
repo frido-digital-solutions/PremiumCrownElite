@@ -595,7 +595,11 @@ function CryptoInstructions({
       walletAddress
         ? qrToSvg(walletAddress, {
             moduleSize: 6,
-            quietZone: 2,
+            quietZone: 3,
+            // A gentle radius keeps the code crisp; heavy rounding and a
+            // thin quiet zone are what stop a phone camera reading it.
+            radius: 0.2,
+            ecl: "Q",
             foreground: "#0B1220",
             background: "#FFFFFF",
             title: `${asset} ${chain} receiving address`,
@@ -628,12 +632,13 @@ function CryptoInstructions({
         </div>
       </div>
 
-      {/* The code, centred in its own block. */}
+      {/* The code, centred in its own block and large enough to scan on a
+          phone. */}
       <div className="mt-4 flex justify-center">
         <div className="rounded-xl border border-line bg-white p-3">
           {qr ? (
             <div
-              className="size-[168px] sm:size-[196px]"
+              className="size-[196px] sm:size-[224px]"
               dangerouslySetInnerHTML={{ __html: qr }}
             />
           ) : null}

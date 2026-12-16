@@ -535,7 +535,7 @@ export function createQrCode(text: string, ecl: Ecc = "M"): QrCode {
 /* -------------------------------------------------------------------------- */
 
 export interface QrSvgOptions {
-  /** Module size in pixels. */
+  /** Module size in pixels, used for the viewBox. */
   moduleSize?: number;
   /** Quiet-zone width in modules. */
   quietZone?: number;
@@ -545,6 +545,8 @@ export interface QrSvgOptions {
   foreground?: string;
   /** Background colour, or `null` for a transparent background. */
   background?: string;
+  /** Error-correction level. A higher level scans more reliably. */
+  ecl?: Ecc;
   title?: string;
 }
 
@@ -561,15 +563,18 @@ export function qrToSvg(text: string, options: QrSvgOptions = {}): string {
     radius = 0.5,
     foreground = "#0B1220",
     background = "#FFFFFF",
+    ecl = "M",
     title,
   } = options;
 
-  const qr = createQrCode(text);
+  const qr = createQrCode(text, ecl);
   const dimension = (qr.size + quietZone * 2) * moduleSize;
 
   const parts: string[] = [];
+  // The drawing fills whatever box it is given, so the code is never scaled
+  // past its viewBox or cropped by a smaller container on a phone.
   parts.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${dimension}" height="${dimension}" viewBox="0 0 ${dimension} ${dimension}" role="img"${title ? ` aria-label="${escapeXml(title)}"` : ""}>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 ${dimension} ${dimension}" preserveAspectRatio="xMidYMid meet" role="img"${title ? ` aria-label="${escapeXml(title)}"` : ""}>`,
   );
   if (background) {
     parts.push(`<rect width="${dimension}" height="${dimension}" fill="${background}"/>`);

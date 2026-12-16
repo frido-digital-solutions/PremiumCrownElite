@@ -1,5 +1,12 @@
 import type { Partnership } from "@/lib/types";
 
+/**
+ * The "In partnership with" strip.
+ *
+ * Each organisation is shown as a wordmark — the way a partner board reads on
+ * a private-wealth site — rather than a placeholder image, so the band looks
+ * the same on every screen and never shows a broken logo.
+ */
 export function Partnerships({
   partnerships,
 }: {
@@ -8,24 +15,30 @@ export function Partnerships({
   if (!partnerships.length) return null;
 
   return (
-    <div className="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+    <div className="mt-10 grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
       {partnerships.map((partnership) => {
         const content = (
-          <div className="flex h-full flex-col items-center justify-center gap-3 rounded-card border border-line bg-surface px-4 py-7 text-center shadow-card transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-panel">
+          <div className="flex h-full flex-col items-center justify-center gap-2.5 rounded-card border border-line bg-surface px-4 py-8 text-center transition-[transform,box-shadow,border-color] duration-300 group-hover:-translate-y-0.5 group-hover:border-brand/40 group-hover:shadow-panel">
             {partnership.logo_url ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={partnership.logo_url}
                 alt={partnership.name}
-                className="h-9 w-auto max-w-[120px] object-contain opacity-80 transition-opacity hover:opacity-100"
+                className="h-8 w-auto max-w-[130px] object-contain opacity-85 transition-opacity group-hover:opacity-100"
               />
             ) : (
-              <span className="flex size-9 items-center justify-center rounded-lg bg-surface-2 text-[12px] font-semibold uppercase text-muted">
-                {partnership.name.slice(0, 2)}
+              <span className="font-display text-[15px] font-semibold uppercase tracking-[0.2em] text-ink sm:text-[16px]">
+                {partnership.name}
               </span>
             )}
-            <p className="text-[12.5px] font-medium leading-snug text-body">
-              {partnership.name}
+
+            <span
+              className="h-px w-7 bg-brand/45 transition-colors group-hover:bg-brand/70"
+              aria-hidden
+            />
+
+            <p className="text-[11.5px] leading-snug text-muted">
+              {partnership.description ?? partnership.name}
             </p>
           </div>
         );
@@ -41,7 +54,7 @@ export function Partnerships({
             {content}
           </a>
         ) : (
-          <div key={partnership.id} className="h-full">
+          <div key={partnership.id} className="group h-full">
             {content}
           </div>
         );

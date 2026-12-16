@@ -19,7 +19,6 @@ import {
   Menu,
   PieChart,
   Settings,
-  ShieldCheck,
   TrendingUp,
   UserCog,
   Users,
@@ -66,7 +65,6 @@ export const ADMIN_NAV: {
     group: "Platform management",
     items: [
       { href: "/admin/content", label: "Website content", icon: Building2 },
-      { href: "/admin/partners", label: "Partnerships", icon: ShieldCheck },
     ],
   },
   {

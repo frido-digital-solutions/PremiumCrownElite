@@ -45,8 +45,11 @@ export function SiteHeader({ transparent = false }: { transparent?: boolean }) {
       <header
         className={cn(
           "sticky top-0 z-40 w-full transition-[background-color,box-shadow,border-color] duration-300",
+          // On the home page the bar sits above the hero rather than over it,
+          // so it carries its own dark ground. Without it the light wordmark
+          // and the menu button disappear against the page background.
           overlay
-            ? "border-b border-transparent bg-transparent"
+            ? "border-b border-white/10 bg-ink/85 backdrop-blur-xl"
             : "border-b border-line bg-surface/88 backdrop-blur-xl",
         )}
       >

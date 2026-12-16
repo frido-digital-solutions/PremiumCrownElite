@@ -59,38 +59,56 @@ export function SupportChat({
     markReadAction ?? (viewerRole === "user" ? markTicketReadAction : undefined);
 
   // Realtime updates for this conversation.
+  //
+  // Live updates are a convenience, not a requirement: the conversation is
+  // fully readable and replyable without them, so a browser that cannot reach
+  // Supabase — because the public Supabase keys are not set on this
+  // deployment — must never take the page down with it.
   useEffect(() => {
-    const supabase = createClient();
-    const channel = supabase
-      .channel(`ticket:${ticketId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "support_messages",
-          filter: `ticket_id=eq.${ticketId}`,
-        },
-        (payload: { new: Record<string, unknown> }) => {
-          const message = payload.new as unknown as SupportMessage;
-          if (seenRef.current.has(message.id)) return;
-          seenRef.current.add(message.id);
-          setMessages((current) =>
-            current.some((entry) => entry.id === message.id)
-              ? current
-              : [...current, message],
-          );
+    let remove: (() => void) | null = null;
 
-          // The conversation is on screen, so a new reply counts as read.
-          if (message.sender_type === "admin" && viewerRole === "user") {
-            void markTicketReadAction(ticketId);
-          }
-        },
-      )
-      .subscribe();
+    try {
+      const supabase = createClient();
+      const channel = supabase
+        .channel(`ticket:${ticketId}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "support_messages",
+            filter: `ticket_id=eq.${ticketId}`,
+          },
+          (payload: { new: Record<string, unknown> }) => {
+            const message = payload.new as unknown as SupportMessage;
+            if (seenRef.current.has(message.id)) return;
+            seenRef.current.add(message.id);
+            setMessages((current) =>
+              current.some((entry) => entry.id === message.id)
+                ? current
+                : [...current, message],
+            );
+
+            // The conversation is on screen, so a new reply counts as read.
+            if (message.sender_type === "admin" && viewerRole === "user") {
+              void markTicketReadAction(ticketId);
+            }
+          },
+        )
+        .subscribe();
+
+      remove = () => {
+        void supabase.removeChannel(channel);
+      };
+    } catch (error) {
+      console.warn(
+        "[support] live updates are unavailable, the page still works:",
+        error,
+      );
+    }
 
     return () => {
-      void supabase.removeChannel(channel);
+      remove?.();
     };
   }, [ticketId, viewerRole]);
 

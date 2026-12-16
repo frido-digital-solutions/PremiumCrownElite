@@ -8,6 +8,7 @@ import { ServicesGrid } from "@/components/public/sections/services-grid";
 import { PlansGrid } from "@/components/public/sections/plans-grid";
 import { HowItWorks } from "@/components/public/sections/how-it-works";
 import { Partnerships, Stats } from "@/components/public/sections/partnerships";
+import { DEFAULT_PARTNERSHIPS } from "@/lib/partners";
 import { Testimonials } from "@/components/public/sections/testimonials";
 import { FaqAccordion } from "@/components/public/sections/faq-accordion";
 import { CtaBanner } from "@/components/public/sections/cta-banner";
@@ -229,17 +230,17 @@ export default async function LandingPage() {
         <HowItWorks />
       </Section>
 
-      {/* Partnerships */}
-      {partnerships.length ? (
-        <Section tone="surface">
-          <SectionHeading
-            eyebrow="Partnerships"
-            title="Working with organisations we trust."
-            description="The partners listed below are published by our administrators and can be updated at any time."
-          />
-          <Partnerships partnerships={partnerships} />
-        </Section>
-      ) : null}
+      {/* Partnerships — always part of the home page. */}
+      <Section tone="surface">
+        <SectionHeading
+          eyebrow="In partnership with"
+          title="The organisations our platform is built around."
+          description="Banking rails, card networks and digital asset institutions that our platform works with every day."
+        />
+        <Partnerships
+          partnerships={partnerships.length ? partnerships : DEFAULT_PARTNERSHIPS}
+        />
+      </Section>
 
       {/* Statistics */}
       <Section tone="ink" className="!py-16 sm:!py-20">
