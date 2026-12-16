@@ -325,7 +325,11 @@ function drawFunctionPatterns(matrix: Matrix, version: number): void {
   matrix.set(8, size - 8, true, true);
 
   // Reserve the format information areas.
+  // Index 6 is skipped on both axes: those two modules belong to the timing
+  // patterns, not to the format information, and clearing them would break
+  // the timing pattern that a scanner uses to read the code.
   for (let i = 0; i < 9; i++) {
+    if (i === 6) continue;
     matrix.set(i, 8, false, true);
     matrix.set(8, i, false, true);
   }
@@ -376,7 +380,7 @@ function drawCodewords(matrix: Matrix, codewords: number[]): void {
 const MASK_FUNCTIONS: ((x: number, y: number) => boolean)[] = [
   (x, y) => (x + y) % 2 === 0,
   (x, y) => y % 2 === 0,
-  (_x, y) => y % 3 === 0,
+  (x, y) => x % 3 === 0,
   (x, y) => (x + y) % 3 === 0,
   (x, y) => (Math.floor(y / 2) + Math.floor(x / 3)) % 2 === 0,
   (x, y) => ((x * y) % 2) + ((x * y) % 3) === 0,
@@ -462,11 +466,21 @@ function penaltyScore(matrix: Matrix): number {
   }
 
   // Rule 3 — finder-like patterns.
-  const pattern = [true, false, true, true, true, false, true, true, false, true, false];
-  const matches = (get: (i: number) => boolean, start: number) => {
-    for (let i = 0; i < 11; i++) if (get(start + i) !== pattern[i]) return false;
-    return true;
-  };
+  // The 1:1:3:1:1 finder signature followed by four light modules, in either
+  // direction along the row or the column.
+  const finderLike = [true, false, true, true, true, false, true];
+  const quiet = [false, false, false, false];
+  const patterns = [
+    [...finderLike, ...quiet],
+    [...quiet, ...finderLike],
+  ];
+  const matches = (get: (i: number) => boolean, start: number) =>
+    patterns.some((pattern) => {
+      for (let i = 0; i < pattern.length; i++) {
+        if (get(start + i) !== pattern[i]) return false;
+      }
+      return true;
+    });
   for (let y = 0; y < size; y++) {
     for (let x = 0; x + 11 <= size; x++) {
       if (matches((i) => matrix.get(i, y), x)) score += 40;
