@@ -1,36 +1,62 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   CheckCheck,
   LifeBuoy,
+  Lock,
   MessageSquare,
   Send,
   ShieldCheck,
 } from "lucide-react";
 import { FieldErrorText, SubmitButton } from "@/components/auth/form-parts";
 import { FileUpload, type UploadedFile } from "@/components/ui/file-upload";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/input";
+import { ConfirmDialog } from "@/components/ui/dialog";
+import { useToast } from "@/components/ui/toast";
 import { createClient } from "@/lib/supabase/client";
-import { replyToTicketAction, markTicketReadAction } from "@/app/actions/support";
+import { markTicketReadAction } from "@/app/actions/support";
+import type { ActionResult } from "@/lib/api";
 import type { SupportMessage } from "@/lib/types";
 import { cn, formatDateTime, formatRelative } from "@/lib/utils";
+
+/** Signature shared by the customer and administrator reply actions. */
+type ReplyAction = (
+  state: ActionResult | null,
+  formData: FormData,
+) => Promise<ActionResult>;
 
 export function SupportChat({
   ticketId,
   initialMessages,
   canReply,
   viewerRole,
+  replyAction,
+  allowInternalNotes = false,
+  markReadAction,
 }: {
   ticketId: string;
   initialMessages: SupportMessage[];
   canReply: boolean;
   viewerRole: "user" | "admin";
+  /** The action that sends the message — customer or administrator. */
+  replyAction: ReplyAction;
+  /** Administrators can file a note that the customer never sees. */
+  allowInternalNotes?: boolean;
+  /** Marks the conversation as read once it is on screen. */
+  markReadAction?: (ticketId: string) => Promise<unknown>;
 }) {
   const [messages, setMessages] = useState<SupportMessage[]>(initialMessages);
   const [attachments, setAttachments] = useState<UploadedFile[]>([]);
-  const [state, formAction] = useActionState(replyToTicketAction, null);
+  const [state, formAction] = useActionState(replyAction, null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const seenRef = useRef(new Set(initialMessages.map((message) => message.id)));
+
+  // The customer reading the conversation is what clears the unread flag.
+  const readAction =
+    markReadAction ?? (viewerRole === "user" ? markTicketReadAction : undefined);
 
   // Realtime updates for this conversation.
   useEffect(() => {
@@ -67,6 +93,18 @@ export function SupportChat({
       void supabase.removeChannel(channel);
     };
   }, [ticketId, viewerRole]);
+
+  // Opening the conversation marks it as read. This runs in the browser so
+  // the page itself only ever reads from the database.
+  const markedReadRef = useRef(false);
+  useEffect(() => {
+    if (!readAction || markedReadRef.current) return;
+    markedReadRef.current = true;
+
+    void Promise.resolve(readAction(ticketId)).catch((error) => {
+      console.error("[support] mark read failed:", error);
+    });
+  }, [readAction, ticketId]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -224,18 +262,35 @@ export function SupportChat({
               name="body"
             />
 
+            {allowInternalNotes ? (
+              <Checkbox
+                name="internal"
+                value="on"
+                label="Internal note only"
+                description="Only the support team can read this note. The customer is not notified."
+              />
+            ) : null}
+
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-[200px] flex-1">
-                <FileUpload
-                  folder="support"
-                  name="attachments"
-                  files={attachments}
-                  onChange={setAttachments}
-                  max={3}
-                  accept="image/*,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx"
-                  label="Attach files"
-                  hint="Images, PDF or documents, 10 MB each"
-                />
+                {viewerRole === "user" ? (
+                  <FileUpload
+                    folder="support"
+                    name="attachments"
+                    files={attachments}
+                    onChange={setAttachments}
+                    max={3}
+                    accept="image/*,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx"
+                    label="Attach files"
+                    hint="Images, PDF or documents, 10 MB each"
+                  />
+                ) : (
+                  <p className="flex items-center gap-1.5 text-[11.5px] text-muted">
+                    <Lock className="size-3.5" aria-hidden />
+                    Administrator replies are emailed to the customer as they are
+                    sent.
+                  </p>
+                )}
               </div>
 
               <SubmitButton
@@ -252,10 +307,83 @@ export function SupportChat({
       ) : (
         <div className="border-t border-line bg-surface-2 px-5 py-4">
           <p className="text-[13px] text-muted">
-            This conversation is closed. Open a new ticket if you need more help.
+            {viewerRole === "admin"
+              ? "This ticket is closed. Set the status back to Open to reply again."
+              : "This conversation is closed. Open a new ticket if you need more help."}
           </p>
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * "Close ticket" control for the customer thread.
+ *
+ * Closing a ticket is permanent for the customer, so it always goes through
+ * the shared confirmation dialog and reports the outcome.
+ */
+export function TicketCloseControl({
+  ticketId,
+  closeAction,
+}: {
+  ticketId: string;
+  closeAction: (ticketId: string) => Promise<ActionResult>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const router = useRouter();
+  const toast = useToast();
+
+  const handleConfirm = async () => {
+    setPending(true);
+
+    try {
+      const result = await closeAction(ticketId);
+
+      if (result.success) {
+        setOpen(false);
+        toast.success("Ticket closed", result.message);
+        router.refresh();
+      } else {
+        toast.error("The ticket could not be closed", result.error);
+      }
+    } catch (error) {
+      console.error("[support] close ticket failed:", error);
+      toast.error(
+        "The ticket could not be closed",
+        "Something went wrong. Please try again in a moment.",
+      );
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={() => setOpen(true)}
+      >
+        <Lock className="size-3.5" aria-hidden />
+        Close ticket
+      </Button>
+
+      <ConfirmDialog
+        open={open}
+        onClose={() => {
+          if (!pending) setOpen(false);
+        }}
+        onConfirm={handleConfirm}
+        title="Close this ticket?"
+        description="Closing the ticket ends the conversation and stops any further replies. You can reopen it later if you still need help."
+        confirmLabel="Close ticket"
+        cancelLabel="Keep it open"
+        destructive
+        loading={pending}
+      />
+    </>
   );
 }

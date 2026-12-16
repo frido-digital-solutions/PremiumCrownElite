@@ -35,6 +35,7 @@ export function withRouteHandler<TContext = unknown>(
     try {
       return await handler(request, context);
     } catch (error) {
+      if (isRedirectError(error)) throw error;
       if (error instanceof AdminAuthError) {
         return jsonError(error.message, 403);
       }
@@ -88,6 +89,19 @@ export function actionFail(
 }
 
 /**
+ * Next.js signals a redirect by throwing an error whose digest begins with
+ * NEXT_REDIRECT. The framework has to see that error, so it must never be
+ * turned into a failed result — otherwise the customer is left on the page
+ * they started from with an unexplained message instead of being taken to
+ * the page they asked for.
+ */
+export function isRedirectError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const digest = (error as { digest?: unknown }).digest;
+  return typeof digest === "string" && digest.startsWith("NEXT_REDIRECT");
+}
+
+/**
  * Run a server action body, converting thrown errors into a failed result.
  */
 export async function runAction<T>(
@@ -96,6 +110,7 @@ export async function runAction<T>(
   try {
     return await body();
   } catch (error) {
+    if (isRedirectError(error)) throw error;
     if (error instanceof HttpError) {
       return actionFail(error.message);
     }

@@ -18,6 +18,16 @@ export const metadata: Metadata = {
   description: "Open a support ticket and follow the conversation with our team.",
 };
 
+/** What each status means for the customer holding the ticket. */
+const CUSTOMER_STATUS_LABELS: Record<string, string> = {
+  open: "Waiting for our first reply",
+  in_progress: "With our team",
+  awaiting_user: "Waiting for your reply",
+  awaiting_admin: "With our team",
+  resolved: "Resolved — reopen it if you need more help",
+  closed: "Closed — reopen it if you need more help",
+};
+
 export default async function SupportPage({
   searchParams,
 }: {
@@ -85,11 +95,21 @@ export default async function SupportPage({
                       </p>
                     </div>
 
-                    <div className="flex w-40 flex-col items-end gap-1.5">
+                    <div className="flex w-44 flex-col items-end gap-1.5">
                       <StatusBadge status={ticket.status} />
                       <span className="text-[11px] capitalize text-muted">
                         {ticket.priority} priority
                       </span>
+                      <span className="text-left text-[11px] text-muted">
+                        {CUSTOMER_STATUS_LABELS[ticket.status] ??
+                          ticket.status.replace(/_/g, " ")}
+                      </span>
+                      {ticket.unread_user ? (
+                        <span className="rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-semibold text-ink">
+                          {ticket.unread_user} new reply
+                          {ticket.unread_user === 1 ? "" : "s"}
+                        </span>
+                      ) : null}
                     </div>
                   </Link>
                 </li>

@@ -21,6 +21,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { FileUpload, type UploadedFile } from "@/components/ui/file-upload";
 import { BrandLoader } from "@/components/brand/brand-loader";
 import { CryptoLogo } from "@/components/brand/crypto-logo";
+import { TransactionPinSheet } from "@/components/dashboard/transaction-pin";
+import { setTransactionPinAction } from "@/app/actions/transaction-pin";
 import { ActionFeedback, FieldErrorText } from "@/components/auth/form-parts";
 import { qrToSvg } from "@/lib/qr";
 import { cn } from "@/lib/utils";
@@ -73,6 +75,8 @@ export function DepositWizard({
   initialSession = null,
   minAmount,
   maxAmount,
+  hasPin = true,
+  initialRail = "bank",
 }: {
   bankAccounts: BankAccount[];
   cryptoNetworks: CryptoNetwork[];
@@ -82,11 +86,15 @@ export function DepositWizard({
   initialSession?: CryptoPaymentSession | null;
   minAmount: number;
   maxAmount: number;
+  /** Whether the customer has already chosen a transaction PIN. */
+  hasPin?: boolean;
+  /** The rail the page was opened on, taken from the address bar by the server. */
+  initialRail?: Rail;
 }) {
   const bankAccount = bankAccounts[0] ?? null;
 
   const [rail, setRail] = useState<Rail>(
-    initialSession ? "crypto" : "bank",
+    initialSession ? "crypto" : initialRail,
   );
   const [currency, setCurrency] = useState(
     initialSession?.currency ??
@@ -107,16 +115,6 @@ export function DepositWizard({
     initialSession,
   );
   const [error, setError] = useState<string | null>(null);
-
-  // A link can point straight at one rail ("?method=crypto"). The rail is
-  // applied after mount so the page still renders on the server.
-  useEffect(() => {
-    if (initialSession) return;
-    const wanted = new URLSearchParams(window.location.search).get("method");
-    if (wanted === "crypto" || wanted === "bank") {
-      setRail(wanted);
-    }
-  }, [initialSession]);
 
   const numericAmount = Number(amount);
   const amountValid =
@@ -413,6 +411,7 @@ export function DepositWizard({
             bankAccount={bankAccount}
             session={session}
             onDone={() => setStep("success")}
+            hasPin={hasPin}
           />
         ) : null}
 
@@ -611,57 +610,57 @@ function CryptoInstructions({
         Send to
       </p>
 
-      <div className="mt-3 grid gap-4 sm:grid-cols-[auto_1fr]">
+      {/* The asset sits above the code, never behind it. */}
+      <div className="mt-3 flex items-center gap-3">
+        <CryptoLogo
+          asset={asset}
+          logoUrl={network?.logo_url}
+          brandColor={network?.brand_color}
+          size={40}
+        />
+        <div className="min-w-0">
+          <p className="text-[14px] font-semibold text-body">
+            {asset} · {chain}
+          </p>
+          <p className="text-[12.5px] text-muted tabular">
+            {amount.toLocaleString("en-US")} {currency}
+          </p>
+        </div>
+      </div>
+
+      {/* The code, centred in its own block. */}
+      <div className="mt-4 flex justify-center">
         <div className="rounded-xl border border-line bg-white p-3">
           {qr ? (
             <div
-              className="size-[168px]"
+              className="size-[168px] sm:size-[196px]"
               dangerouslySetInnerHTML={{ __html: qr }}
             />
           ) : null}
         </div>
-
-        <div className="min-w-0">
-          <div className="flex items-center gap-2.5">
-            <CryptoLogo
-              asset={asset}
-              logoUrl={network?.logo_url}
-              brandColor={network?.brand_color}
-              size={32}
-            />
-            <div>
-              <p className="text-[13.5px] font-semibold text-body">
-                {asset} · {chain}
-              </p>
-              <p className="text-[12px] text-muted">
-                {amount.toLocaleString("en-US")} {currency}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-3">
-            <CopyValue value={walletAddress} label="Receiving address" block />
-          </div>
-
-          {expiresAt ? (
-            <p
-              className={cn(
-                "mt-3 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-semibold tabular",
-                expired
-                  ? "bg-rose-50 text-danger"
-                  : remaining < 5 * 60 * 1000
-                    ? "bg-amber-50 text-amber-700"
-                    : "bg-surface-2 text-body",
-              )}
-            >
-              <Clock className="size-3.5" aria-hidden />
-              {expired
-                ? "Payment window closed"
-                : `Pay within ${formatRemaining(remaining)}`}
-            </p>
-          ) : null}
-        </div>
       </div>
+
+      <div className="mt-4">
+        <CopyValue value={walletAddress} label="Receiving address" block />
+      </div>
+
+      {expiresAt ? (
+        <p
+          className={cn(
+            "mt-3 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-semibold tabular",
+            expired
+              ? "bg-rose-50 text-danger"
+              : remaining < 5 * 60 * 1000
+                ? "bg-amber-50 text-amber-700"
+                : "bg-surface-2 text-body",
+          )}
+        >
+          <Clock className="size-3.5" aria-hidden />
+          {expired
+            ? "Payment window closed"
+            : `Pay within ${formatRemaining(remaining)}`}
+        </p>
+      ) : null}
 
       <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-[12px] leading-relaxed text-amber-900">
         <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -691,6 +690,7 @@ function EvidenceStep({
   bankAccount,
   session,
   onDone,
+  hasPin = true,
 }: {
   rail: Rail;
   amount: number;
@@ -698,17 +698,19 @@ function EvidenceStep({
   bankAccount: BankAccount | null;
   session: CryptoPaymentSession | null;
   onDone: () => void;
+  hasPin?: boolean;
 }) {
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [reference, setReference] = useState("");
   const [txHash, setTxHash] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pinOpen, setPinOpen] = useState(false);
+  const [pinError, setPinError] = useState<string | null>(null);
 
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (pending) return;
-
+  // The evidence is checked first: there is no point asking for a PIN when
+  // the receipt is still missing.
+  const requestConfirmation = () => {
     setError(null);
 
     if (rail === "bank" && !files.length) {
@@ -721,10 +723,20 @@ function EvidenceStep({
       return;
     }
 
+    setPinError(null);
+    setPinOpen(true);
+  };
+
+  // The transaction PIN authorises the payment. It is the last step, and it
+  // happens on the sheet itself.
+  const confirm = async (pin: string) => {
+    if (pending) return;
+
     setPending(true);
 
     const formData = new FormData();
     const paths = files.map((file) => file.path);
+    formData.set("pin", pin);
 
     if (rail === "bank") {
       formData.set("bankAccountId", bankAccount?.id ?? "");
@@ -736,9 +748,10 @@ function EvidenceStep({
       const result = await submitBankDepositAction(null, formData);
       setPending(false);
       if (!result.success) {
-        setError(result.error);
+        setPinError(result.error);
         return;
       }
+      setPinOpen(false);
       onDone();
       return;
     }
@@ -751,14 +764,23 @@ function EvidenceStep({
     const result = await submitCryptoTxHashAction(null, formData);
     setPending(false);
     if (!result.success) {
-      setError(result.error);
+      setPinError(result.error);
       return;
     }
+    setPinOpen(false);
     onDone();
   };
 
   return (
-    <form id={EVIDENCE_FORM_ID} onSubmit={submit} className="space-y-5">
+    <>
+      <form
+        id={EVIDENCE_FORM_ID}
+        onSubmit={(event) => {
+          event.preventDefault();
+          requestConfirmation();
+        }}
+        className="space-y-5"
+      >
       {error ? (
         <p
           role="alert"
@@ -849,10 +871,55 @@ function EvidenceStep({
         </span>
       </p>
 
-      <Button type="submit" loading={pending} fullWidth className="h-11">
-        {pending ? "Submitting your payment…" : "Confirm payment"}
-      </Button>
-    </form>
+        <Button type="submit" loading={pending} fullWidth className="h-11">
+          {pending ? "Submitting your payment…" : "Confirm payment"}
+        </Button>
+      </form>
+
+      <TransactionPinSheet
+      open={pinOpen}
+      onClose={() => {
+        setPinOpen(false);
+        setPinError(null);
+      }}
+      title={
+        rail === "bank"
+          ? "Confirm your bank deposit"
+          : "Confirm your cryptocurrency payment"
+      }
+      description="Enter your 4-digit transaction PIN to submit this payment."
+      summary={{
+        title: rail === "bank" ? "Bank transfer" : "Cryptocurrency payment",
+        rows: [
+          {
+            label: "Amount",
+            value: `${amount.toLocaleString("en-US")} ${currency}`,
+          },
+          {
+            label: "Reference",
+            value:
+              reference.trim() || (rail === "crypto" ? txHash.trim() : "—"),
+          },
+        ],
+      }}
+      confirmLabel="Submit payment"
+      busy={pending}
+      error={pinError}
+      hasPin={hasPin}
+      onConfirm={confirm}
+      onSetPin={async (pin) => {
+        const formData = new FormData();
+        formData.set("pin", pin);
+        formData.set("confirmPin", pin);
+        const saved = await setTransactionPinAction(null, formData);
+        if (!saved.success) {
+          setPinError(saved.error);
+          return;
+        }
+          await confirm(pin);
+        }}
+      />
+    </>
   );
 }
 

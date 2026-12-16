@@ -78,6 +78,29 @@
   --animate-crown-breathe: crown-breathe 3.4s ease-in-out infinite;
   --animate-crown-drip: crown-drip 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   --animate-loader-bar: loader-bar 1.6s ease-in-out infinite;
+  --animate-pin-shake: pin-shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes pin-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  15% {
+    transform: translateX(-7px);
+  }
+  35% {
+    transform: translateX(6px);
+  }
+  55% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+  90% {
+    transform: translateX(-2px);
+  }
 }
 
 @keyframes fade-up {

@@ -123,11 +123,27 @@ export default async function InvestmentDetailPage({
                   },
                   {
                     icon: TrendingUp,
-                    label: "Return recorded",
+                    label:
+                      investment.status === "completed"
+                        ? "Interest earned"
+                        : "Interest expected",
                     value: formatCurrency(
                       investment.status === "completed"
                         ? investment.realized_return_amount
                         : investment.expected_return_amount,
+                      investment.currency,
+                    ),
+                  },
+                  {
+                    icon: TrendingUp,
+                    label: "Total expected balance",
+                    value: formatCurrency(
+                      Number(investment.amount) +
+                        Number(
+                          investment.status === "completed"
+                            ? investment.realized_return_amount
+                            : investment.expected_return_amount,
+                        ),
                       investment.currency,
                     ),
                   },

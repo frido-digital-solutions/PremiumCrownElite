@@ -3,6 +3,7 @@ import { getAdminSession } from "@/lib/services/admin-session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AdminSidebar } from "@/components/admin/sidebar";
 import { adminLogoutAction } from "@/app/actions/admin-auth";
+import { countSupportTicketsAwaitingAdmin } from "@/app/actions/admin";
 
 export const dynamic = "force-dynamic";
 
@@ -17,30 +18,30 @@ export default async function AdminConsoleLayout({
 
   const supabase = createAdminClient();
 
-  const [deposits, giftCards, withdrawals, tickets] = await Promise.all([
-    supabase
-      .from("deposit_requests")
-      .select("id", { count: "exact", head: true })
-      .in("status", ["pending", "under_review", "info_requested"]),
-    supabase
-      .from("gift_card_exchange_requests")
-      .select("id", { count: "exact", head: true })
-      .in("status", ["pending", "under_review", "info_requested"]),
-    supabase
-      .from("withdrawal_requests")
-      .select("id", { count: "exact", head: true })
-      .in("status", ["pending", "approved", "processing"]),
-    supabase
-      .from("support_tickets")
-      .select("id", { count: "exact", head: true })
-      .in("status", ["open", "awaiting_admin"]),
-  ]);
+  const [deposits, giftCards, withdrawals, supportAwaitingAdmin] =
+    await Promise.all([
+      supabase
+        .from("deposit_requests")
+        .select("id", { count: "exact", head: true })
+        .in("status", ["pending", "under_review", "info_requested"]),
+      supabase
+        .from("gift_card_exchange_requests")
+        .select("id", { count: "exact", head: true })
+        .in("status", ["pending", "under_review", "info_requested"]),
+      supabase
+        .from("withdrawal_requests")
+        .select("id", { count: "exact", head: true })
+        .in("status", ["pending", "approved", "processing"]),
+      // The same helper backs the dashboard tile, so the badge and the tile
+      // can never show different numbers.
+      countSupportTicketsAwaitingAdmin(),
+    ]);
 
   const pendingCounts: Record<string, number> = {
     "/admin/deposits": deposits.count ?? 0,
     "/admin/gift-cards": giftCards.count ?? 0,
     "/admin/withdrawals": withdrawals.count ?? 0,
-    "/admin/support": tickets.count ?? 0,
+    "/admin/support": supportAwaitingAdmin,
   };
 
   return (

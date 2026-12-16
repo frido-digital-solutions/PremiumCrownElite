@@ -20,6 +20,7 @@ import {
 import { BrandLoader } from "@/components/brand/brand-loader";
 import { BrandLockup } from "@/components/brand/brand-lockup";
 import { Field, Input, Select, Checkbox } from "@/components/ui/input";
+import { PinKeypad } from "@/components/dashboard/transaction-pin";
 import { cn } from "@/lib/utils";
 import {
   ANNUAL_INCOME_BANDS,
@@ -226,6 +227,16 @@ export function OnboardingWizard({
     null,
   );
 
+  // The transaction PIN is the last thing the customer does before the
+  // account is activated: it is what authorises a withdrawal, an investment
+  // or a deposit later on.
+  const [pin, setPin] = useState("");
+  const [pinFirstEntry, setPinFirstEntry] = useState<string | null>(null);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [pinShaking, setPinShaking] = useState(false);
+
+  const pinReady = pin.length === 4 && pinFirstEntry !== null && pin === pinFirstEntry;
+
   const progress = useMemo(() => ((step + 1) / STEP_META.length) * 100, [step]);
 
   const set = <K extends keyof OnboardingAnswers>(
@@ -316,6 +327,28 @@ export function OnboardingWizard({
     setStep((current) => Math.max(current - 1, 0));
   }
 
+  function advancePin() {
+    if (pin.length !== 4) return;
+
+    if (pinFirstEntry === null) {
+      setPinFirstEntry(pin);
+      setPin("");
+      setPinError(null);
+      return;
+    }
+
+    if (pinFirstEntry !== pin) {
+      setPinError("Those PINs do not match. Enter them again.");
+      setPin("");
+      setPinFirstEntry(null);
+      setPinShaking(true);
+      window.setTimeout(() => setPinShaking(false), 500);
+      return;
+    }
+
+    setPinError(null);
+  }
+
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     if (step !== STEP_META.length - 1) {
       event.preventDefault();
@@ -324,6 +357,18 @@ export function OnboardingWizard({
 
     if (!validateStep(STEP_META.length - 1)) {
       event.preventDefault();
+      return;
+    }
+
+    // The account is not activated without a transaction PIN: it is what
+    // authorises a withdrawal, an investment or a deposit later on.
+    if (!pinReady) {
+      event.preventDefault();
+      setPinError(
+        pinFirstEntry === null
+          ? "Choose your 4-digit transaction PIN to finish your setup."
+          : "Confirm your transaction PIN to finish your setup.",
+      );
       return;
     }
 
@@ -958,6 +1003,67 @@ export function OnboardingWizard({
                         label="Send me occasional investment insights"
                         description="Market commentary and product updates. You can turn this off at any time."
                       />
+                    </div>
+
+                    {/* The transaction PIN — the last step of the setup */}
+                    <div className="rounded-xl border border-line bg-surface p-4">
+                      <input type="hidden" name="pin" value={pinReady ? pin : ""} />
+                      <input
+                        type="hidden"
+                        name="confirmPin"
+                        value={pinReady ? pin : ""}
+                      />
+
+                      <div className="flex items-start gap-2.5">
+                        <ShieldCheck className="mt-0.5 size-4.5 shrink-0 text-accent" aria-hidden />
+                        <div>
+                          <p className="text-[14px] font-semibold text-body">
+                            Your transaction PIN
+                          </p>
+                          <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+                            {pinFirstEntry === null
+                              ? "Choose four digits. You will enter them to authorise a withdrawal, an investment or a deposit — we never show it again."
+                              : "Enter the same four digits once more to confirm."}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-4">
+                        <PinKeypad
+                          value={pin}
+                          onChange={(next) => {
+                            setPin(next);
+                            setPinError(null);
+                          }}
+                          disabled={busy}
+                          shaking={pinShaking}
+                        />
+                      </div>
+
+                      {pinError ? (
+                        <p
+                          role="alert"
+                          className="mt-3 text-[12.5px] font-medium text-danger"
+                        >
+                          {pinError}
+                        </p>
+                      ) : null}
+
+                      {pinReady ? (
+                        <p className="mt-3 flex items-center gap-2 text-[12.5px] font-medium text-accent-strong">
+                          <CheckCircle2 className="size-4" aria-hidden />
+                          Your transaction PIN is set.
+                        </p>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={advancePin}
+                          disabled={pin.length !== 4 || busy}
+                          className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-line bg-surface-2 px-5 text-[13.5px] font-semibold text-body transition-colors hover:border-brand/40 disabled:opacity-50"
+                        >
+                          {pinFirstEntry === null ? "Continue" : "Confirm my PIN"}
+                        </button>
+                      )}
                     </div>
 
                     <p className="flex items-start gap-2.5 rounded-xl bg-surface-2 px-3.5 py-3 text-[12.5px] leading-relaxed text-muted">

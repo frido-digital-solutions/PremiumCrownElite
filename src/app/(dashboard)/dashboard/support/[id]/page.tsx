@@ -3,13 +3,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, LifeBuoy } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/page-header";
-import { SupportChat } from "@/components/dashboard/support-chat";
+import { SupportChat, TicketCloseControl } from "@/components/dashboard/support-chat";
 import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
 import { getSessionProfile } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { reopenTicketAction, resolveTicketAction } from "@/app/actions/support";
+import {
+  closeTicketAction,
+  reopenTicketAction,
+  replyToTicketAction,
+  resolveTicketAction,
+} from "@/app/actions/support";
 import type { SupportMessage, SupportTicket } from "@/lib/types";
 import { formatDateTime, formatRelative } from "@/lib/utils";
 
@@ -17,6 +23,9 @@ export const metadata: Metadata = {
   title: "Support ticket",
   description: "A support conversation with the Premium Crown Elite team.",
 };
+
+/** Statuses in which the customer can no longer send a reply. */
+const CLOSED_STATUSES = ["resolved", "closed"];
 
 export default async function SupportTicketPage({
   params,
@@ -48,25 +57,7 @@ export default async function SupportTicketPage({
 
   const messages = (messageRows ?? []) as SupportMessage[];
 
-  // Mark any administrator replies the customer has now seen.
-  const unread = messages.filter(
-    (message) =>
-      message.sender_type === "admin" && !message.read_by_user_at,
-  );
-
-  if (unread.length) {
-    await supabase
-      .from("support_messages")
-      .update({ read_by_user_at: new Date().toISOString() })
-      .eq("ticket_id", ticket.id)
-      .eq("sender_type", "admin")
-      .is("read_by_user_at", null);
-
-    await supabase
-      .from("support_tickets")
-      .update({ unread_user: 0 })
-      .eq("id", ticket.id);
-  }
+  const conversationClosed = CLOSED_STATUSES.includes(ticket.status);
 
   return (
     <>
@@ -83,7 +74,7 @@ export default async function SupportTicketPage({
         title={ticket.subject}
         description={`Opened ${formatDateTime(ticket.created_at)} · ${ticket.category.replace(/_/g, " ")} · ${ticket.priority} priority`}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={ticket.status} />
             {ticket.status === "resolved" || ticket.status === "closed" ? (
               <form action={reopenTicketAction.bind(null, ticket.id)}>
@@ -98,9 +89,33 @@ export default async function SupportTicketPage({
                 </Button>
               </form>
             )}
+            {conversationClosed ? null : (
+              <TicketCloseControl
+                ticketId={ticket.id}
+                closeAction={closeTicketAction}
+              />
+            )}
           </div>
         }
       />
+
+      {ticket.status === "resolved" ? (
+        <Alert
+          tone="success"
+          title="This ticket has been resolved"
+          className="mb-4"
+        >
+          Our team has marked the ticket as resolved, so replies are closed. If
+          the answer was not complete, reopen the ticket and we will continue.
+        </Alert>
+      ) : null}
+
+      {ticket.status === "closed" ? (
+        <Alert tone="neutral" title="This ticket is closed" className="mb-4">
+          The conversation is closed and no further replies can be sent. Reopen
+          the ticket if you still need help from our team.
+        </Alert>
+      ) : null}
 
       <Card>
         <CardHeader>
@@ -118,8 +133,9 @@ export default async function SupportTicketPage({
           <SupportChat
             ticketId={ticket.id}
             initialMessages={messages}
-            canReply={ticket.status !== "closed"}
+            canReply={!conversationClosed}
             viewerRole="user"
+            replyAction={replyToTicketAction}
           />
         </CardContent>
       </Card>

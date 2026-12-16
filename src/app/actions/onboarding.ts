@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { actionFail, actionOk, runAction, type ActionResult } from "@/lib/api";
 import { onboardingSchema, parseWith } from "@/lib/validation/schemas";
+import { saveTransactionPin } from "@/lib/services/transaction-pin";
 import { sendTemplatedEmail } from "@/lib/email/send";
 
 async function currentUserId(): Promise<string | null> {
@@ -155,6 +156,31 @@ export async function completeOnboardingAction(
     }
 
     const data = parsed.data;
+
+    // The transaction PIN is the last thing the customer sets, and it is what
+    // authorises a withdrawal, an investment or a deposit later on. The
+    // account is not activated without it.
+    const pin = String(formData.get("pin") ?? "").trim();
+    const confirmPin = String(formData.get("confirmPin") ?? "").trim();
+
+    if (!/^\d{4}$/.test(pin)) {
+      return actionFail("Choose a 4-digit transaction PIN.", {
+        pin: ["Your PIN must be exactly 4 digits"],
+      });
+    }
+
+    if (pin !== confirmPin) {
+      return actionFail("The two PINs do not match. Enter them again.", {
+        confirmPin: ["The PINs do not match"],
+      });
+    }
+
+    const pinSaved = await saveTransactionPin(userId, pin);
+    if (!pinSaved.ok) {
+      return actionFail(
+        pinSaved.error ?? "We could not save your transaction PIN. Please try again.",
+      );
+    }
 
     const admin = createAdminClient();
     const { data: profile, error } = await admin.rpc("fn_complete_onboarding", {

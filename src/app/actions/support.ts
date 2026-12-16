@@ -6,6 +6,7 @@ import { getUser } from "@/lib/supabase/server";
 import { actionFail, actionOk, runAction, type ActionResult } from "@/lib/api";
 import { parseWith, ticketReplySchema, ticketSchema } from "@/lib/validation/schemas";
 import { sendTemplatedEmail } from "@/lib/email/send";
+import { sendEmail } from "@/lib/email/brevo";
 import { getSetting } from "@/lib/services/settings";
 import { env } from "@/lib/env";
 import { appUrl } from "@/lib/services/origin";
@@ -125,7 +126,7 @@ export async function createTicketAction(
         priority,
         customer: user.email ?? "",
         description,
-        admin_ticket_link: await appUrl("/admin/support/${ticket.id}"),
+        admin_ticket_link: await appUrl(`/admin/support/${ticket.id}`),
       },
     });
 
@@ -158,6 +159,8 @@ export async function replyToTicketAction(
       return actionFail("Please write a message before sending.", parsed.errors);
     }
 
+    const attachments = parsed.data.attachments ?? [];
+
     const supabase = createAdminClient();
 
     const { data: ticket } = await supabase
@@ -171,24 +174,56 @@ export async function replyToTicketAction(
       return actionFail("That ticket could not be found.");
     }
 
-    if (ticket.status === "closed") {
+    if (ticket.status === "closed" || ticket.status === "resolved") {
       return actionFail(
-        "This ticket is closed. Open a new ticket or contact us for help.",
+        ticket.status === "resolved"
+          ? "This ticket has been resolved, so replies are closed. Reopen the ticket if you need more help."
+          : "This ticket is closed. Open a new ticket or contact us for help.",
       );
     }
 
-    const { error } = await supabase.from("support_messages").insert({
-      ticket_id: ticket.id,
-      sender_id: user.id,
-      sender_type: "user",
-      sender_name: user.email?.split("@")[0] ?? "Customer",
-      body: parsed.data.body,
-      read_by_user_at: new Date().toISOString(),
-    });
+    const { data: message, error } = await supabase
+      .from("support_messages")
+      .insert({
+        ticket_id: ticket.id,
+        sender_id: user.id,
+        sender_type: "user",
+        sender_name: user.email?.split("@")[0] ?? "Customer",
+        body: parsed.data.body,
+        read_by_user_at: new Date().toISOString(),
+      })
+      .select("id")
+      .single();
 
     if (error) {
       console.error("[support] message insert failed:", error.message);
       return actionFail("Your message could not be sent. Please try again.");
+    }
+
+    // Attachments travel with the message. A failure here must not look like a
+    // successful upload, so the customer is told what happened.
+    let attachmentsFailed = false;
+
+    if (attachments.length) {
+      const { error: attachmentError } = await supabase
+        .from("support_attachments")
+        .insert(
+          attachments.map((path) => ({
+            ticket_id: ticket.id,
+            message_id: message.id,
+            file_name: path.split("/").pop() ?? "attachment",
+            file_path: path,
+            uploaded_by: user.id,
+          })),
+        );
+
+      if (attachmentError) {
+        attachmentsFailed = true;
+        console.error(
+          "[support] attachment insert failed:",
+          attachmentError.message,
+        );
+      }
     }
 
     await supabase
@@ -203,13 +238,18 @@ export async function replyToTicketAction(
       .eq("id", ticket.id);
 
     revalidatePath(`/dashboard/support/${ticket.id}`);
+    revalidatePath("/dashboard/support");
 
-    return actionOk("Your message has been sent.");
+    return actionOk(
+      attachmentsFailed
+        ? "Your message has been sent, but the attached files could not be saved. Please send them again in a new message."
+        : "Your message has been sent.",
+    );
   });
 }
 
 /* -------------------------------------------------------------------------- */
-/* Resolve / reopen                                                            */
+/* Resolve / close / reopen                                                    */
 /* -------------------------------------------------------------------------- */
 
 export async function resolveTicketAction(ticketId: string): Promise<void> {
@@ -242,7 +282,7 @@ export async function resolveTicketAction(ticketId: string): Promise<void> {
       ticketId: ticket.id,
       vars: {
         reference: ticket.reference,
-        ticket_link: await appUrl("/dashboard/support/${ticket.id}"),
+        ticket_link: await appUrl(`/dashboard/support/${ticket.id}`),
       },
     });
 
@@ -250,6 +290,64 @@ export async function resolveTicketAction(ticketId: string): Promise<void> {
     revalidatePath("/dashboard/support");
 
     return actionOk("This ticket has been marked as resolved.");
+  });
+}
+
+export async function closeTicketAction(
+  ticketId: string,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await currentUser();
+    const supabase = createAdminClient();
+
+    const { data: ticket } = await supabase
+      .from("support_tickets")
+      .select("id, reference, subject, status")
+      .eq("id", ticketId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (!ticket) return actionFail("That ticket could not be found.");
+    if (ticket.status === "closed") {
+      return actionFail("This ticket is already closed.");
+    }
+
+    const now = new Date().toISOString();
+
+    const { error } = await supabase
+      .from("support_tickets")
+      .update({ status: "closed", closed_at: now, updated_at: now })
+      .eq("id", ticket.id);
+
+    if (error) {
+      console.error("[support] ticket close failed:", error.message);
+      return actionFail("The ticket could not be closed. Please try again.");
+    }
+
+    // Tell the desk that the customer has finished with the conversation, so
+    // nobody picks the ticket up again.
+    const supportEmail = await getSetting<string>(
+      "support_email",
+      "fridaysimon57@gmail.com",
+    );
+
+    const adminLink = await appUrl(`/admin/support/${ticket.id}`);
+
+    const mail = await sendEmail({
+      to: supportEmail,
+      subject: `Ticket ${ticket.reference} was closed by the customer`,
+      html: `<p><strong>${ticket.reference}</strong> was closed by the customer.</p><p>Subject: ${ticket.subject}</p><p><a href="${adminLink}">Open the ticket</a></p>`,
+      text: `Ticket ${ticket.reference} was closed by the customer. Subject: ${ticket.subject}. Open it here: ${adminLink}`,
+    });
+
+    if (!mail.ok) {
+      console.error("[support] admin close notice failed:", mail.error);
+    }
+
+    revalidatePath(`/dashboard/support/${ticket.id}`);
+    revalidatePath("/dashboard/support");
+
+    return actionOk("This ticket has been closed.");
   });
 }
 
@@ -292,7 +390,7 @@ export async function reopenTicketAction(ticketId: string): Promise<void> {
       ticketId: ticket.id,
       vars: {
         reference: ticket.reference,
-        ticket_link: await appUrl("/admin/support/${ticket.id}"),
+        ticket_link: await appUrl(`/admin/support/${ticket.id}`),
       },
     });
 

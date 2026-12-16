@@ -36,6 +36,7 @@ import {
   getTransactions,
 } from "@/lib/services/user";
 import { getMarketSnapshot } from "@/lib/services/market";
+import { hasTransactionPin } from "@/lib/services/transaction-pin";
 import {
   daysBetween,
   formatCurrency,
@@ -71,6 +72,7 @@ export default async function DashboardPage({
     activity,
     portfolio,
     market,
+    hasPin,
   ] = await Promise.all([
     getFinancialSummary(user.id),
     getTransactions(user.id, { pageSize: 6 }),
@@ -80,6 +82,7 @@ export default async function DashboardPage({
     getActivitySeries(user.id),
     getPortfolioSeries(user.id, 12),
     getMarketSnapshot(),
+    hasTransactionPin(user.id),
   ]);
 
   const firstName = profile?.first_name ?? "";
@@ -149,6 +152,25 @@ export default async function DashboardPage({
           }
         >
           Some features stay locked until your email address is confirmed.
+        </Alert>
+      ) : null}
+
+      {!hasPin ? (
+        <Alert
+          tone="warning"
+          title="Set your transaction PIN"
+          className="mb-6"
+          action={
+            <Link
+              href="/dashboard/settings"
+              className="text-[13px] font-semibold text-amber-800 underline underline-offset-4"
+            >
+              Set it now
+            </Link>
+          }
+        >
+          Your 4-digit transaction PIN authorises every withdrawal, investment
+          and deposit. It is not set on this account yet.
         </Alert>
       ) : null}
 

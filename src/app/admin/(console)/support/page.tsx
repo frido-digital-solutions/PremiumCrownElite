@@ -34,7 +34,9 @@ export default async function AdminSupportPage({
   let query = supabase
     .from("support_tickets")
     .select(
-      "id, reference, user_id, subject, category, priority, status, created_at, last_reply_at, unread_admin, profiles!inner(email, first_name)",
+      // A left join: enquiries from the public contact form have no account,
+      // so they must still appear in the list.
+      "id, reference, user_id, subject, category, priority, status, created_at, last_reply_at, unread_admin, profiles!left(email, first_name)",
       { count: "exact" },
     )
     .order("last_reply_at", { ascending: false, nullsFirst: false })
@@ -104,7 +106,7 @@ export default async function AdminSupportPage({
               {data.map((ticket) => {
                 const profile = ticket.profiles as unknown as {
                   email?: string;
-                };
+                } | null;
                 return (
                   <li key={ticket.id}>
                     <Link
@@ -120,7 +122,8 @@ export default async function AdminSupportPage({
                           {ticket.subject}
                         </p>
                         <p className="mt-0.5 truncate text-[11.5px] text-muted tabular">
-                          {ticket.reference} · {profile?.email ?? "—"} ·{" "}
+                          {ticket.reference} ·{" "}
+                          {profile?.email ?? "Website enquiry"} ·{" "}
                           {ticket.last_reply_at
                             ? `last reply ${formatRelative(ticket.last_reply_at)}`
                             : `opened ${formatRelative(ticket.created_at)}`}

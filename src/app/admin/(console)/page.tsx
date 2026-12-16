@@ -20,6 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatCard } from "@/components/ui/card";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { countSupportTicketsAwaitingAdmin } from "@/app/actions/admin";
 import { formatCurrency, formatDateTime, formatRelative } from "@/lib/utils";
 import { TRANSACTION_TYPE_LABELS } from "@/lib/constants";
 
@@ -51,7 +52,7 @@ export default async function AdminDashboardPage() {
     completedInvestments,
     pendingWithdrawals,
     completedWithdrawals,
-    openTickets,
+    ticketsAwaitingAdmin,
     recentTransactions,
     recentActivity,
   ] = await Promise.all([
@@ -102,10 +103,8 @@ export default async function AdminDashboardPage() {
       .from("withdrawal_requests")
       .select("id", { count: "exact", head: true })
       .eq("status", "paid"),
-    supabase
-      .from("support_tickets")
-      .select("id", { count: "exact", head: true })
-      .in("status", ["open", "in_progress", "awaiting_admin"]),
+    // The same helper that feeds the sidebar badge, so the two always agree.
+    countSupportTicketsAwaitingAdmin(),
     supabase
       .from("transactions")
       .select("*, profiles!inner(email, first_name, last_name)")
@@ -223,7 +222,7 @@ export default async function AdminDashboardPage() {
     },
     {
       label: "Support tickets awaiting a reply",
-      count: openTickets.count ?? 0,
+      count: ticketsAwaitingAdmin,
       href: "/admin/support",
       icon: LifeBuoy,
     },

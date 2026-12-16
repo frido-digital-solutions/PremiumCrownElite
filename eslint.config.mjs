@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The verification scripts are scratch tooling, not application code.
+    ".verify/**",
   ]),
 ]);
 

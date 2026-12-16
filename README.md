@@ -160,7 +160,7 @@ Six steps, each validated server-side before the next one unlocks:
 | 3    | Annual income band, net worth band, liquid net worth band                     |
 | 4    | Source of funds, investment objective, risk tolerance, investment horizon, investing experience |
 | 5    | Intended investment amount over the next six months, how the customer heard about us |
-| 6    | Review of every answer, terms acceptance, marketing opt-in                    |
+| 6    | Review of every answer, terms acceptance, marketing opt-in, and the 4-digit transaction PIN (entered twice on a keypad) |
 
 Answers are written to `profiles` as the customer progresses, so an interrupted
 setup is never lost. The final step plays a frosted-glass *"Completing your
@@ -188,6 +188,27 @@ The sign-in form keeps what the customer typed when the credentials are
 wrong: the email and password fields are controlled, so a failed attempt shows
 the reason and the customer can correct a single character and try again
 without retyping everything.
+
+### 5.4 Transaction PIN
+
+Every withdrawal, investment and deposit is authorised by a 4-digit PIN that
+the customer chooses.
+
+| Where the customer finds it | What happens |
+| --------------------------- | ------------ |
+| Account setup | The last step of the wizard asks for the PIN twice on a keypad and saves it before the account is activated. |
+| Account settings | `/dashboard/settings` carries a **Transaction PIN** card that says plainly whether a PIN is on file, and opens the same keypad to set or change it. An account that was registered before the PIN existed sets one here. |
+| Dashboard | An account with no PIN is shown a *"Set your transaction PIN"* notice until one is on file. |
+| Every transaction | The confirmation sheet asks for the PIN as the final step. A wrong PIN shakes the keypad in red and clears the digits so it can be entered again. |
+
+The PIN is never stored in the clear. It is hashed with bcrypt (cost 10) into
+`public.transaction_pins`, a table only the service role can reach, and five
+wrong attempts lock it for fifteen minutes.
+
+The check is made on the server inside the financial actions themselves
+(`submitBankDepositAction`, `submitCryptoTxHashAction`,
+`submitWithdrawalAction`, `createInvestmentAction`), so the browser is never
+the thing that decides whether a transaction is allowed.
 
 ---
 

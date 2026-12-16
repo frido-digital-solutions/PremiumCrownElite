@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { PasswordForm, SettingsForm } from "@/components/dashboard/settings-forms";
+import { TransactionPinSettings } from "@/components/dashboard/transaction-pin-settings";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getSessionProfile } from "@/lib/supabase/server";
 import { getUserSettings } from "@/lib/services/user";
+import { hasTransactionPin } from "@/lib/services/transaction-pin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = {
@@ -16,6 +18,7 @@ export default async function SettingsPage() {
   if (!user) return null;
 
   const settings = await getUserSettings(user.id);
+  const hasPin = await hasTransactionPin(user.id);
 
   const supabase = createAdminClient();
   const { data: adminRow } = await supabase
@@ -54,6 +57,8 @@ export default async function SettingsPage() {
         <SettingsForm settings={defaults} />
 
         <div className="space-y-4">
+          <TransactionPinSettings hasPin={hasPin} />
+
           <Card>
             <CardHeader>
               <CardTitle>Password</CardTitle>

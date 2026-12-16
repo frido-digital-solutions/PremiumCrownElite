@@ -10,7 +10,8 @@ import { Progress } from "@/components/ui/skeleton";
 import { getSessionProfile } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getFinancialSummary, getInvestments } from "@/lib/services/user";
-import type { InvestmentPlan } from "@/lib/types";
+import type { InvestmentPlan, InvestmentReturnSchedule } from "@/lib/types";
+import { hasTransactionPin } from "@/lib/services/transaction-pin";
 import {
   daysBetween,
   formatCurrency,
@@ -30,7 +31,7 @@ export default async function InvestmentsPage() {
 
   const supabase = createAdminClient();
 
-  const [investments, summary, plansRes] = await Promise.all([
+  const [investments, summary, plansRes, tiersRes, hasPin] = await Promise.all([
     getInvestments(user.id),
     getFinancialSummary(user.id),
     supabase
@@ -39,9 +40,17 @@ export default async function InvestmentsPage() {
       .eq("is_public", true)
       .eq("status", "active")
       .order("display_order"),
+    // The return tiers, so the customer is shown the rate their amount
+    // actually earns rather than the plan's headline rate.
+    supabase
+      .from("investment_return_schedules")
+      .select("*")
+      .order("display_order"),
+    hasTransactionPin(user.id),
   ]);
 
   const plans = (plansRes.data ?? []) as InvestmentPlan[];
+  const tiers = (tiersRes.data ?? []) as InvestmentReturnSchedule[];
   const available = Number(summary?.available_balance ?? 0);
 
   const active = investments.filter((investment) =>
@@ -166,9 +175,19 @@ export default async function InvestmentsPage() {
                           </span>
                         </span>
                         <span>
-                          Expected{" "}
+                          Interest{" "}
                           <span className="font-semibold text-body tabular">
                             {formatCurrency(investment.expected_return_amount)}
+                          </span>
+                        </span>
+                        <span>
+                          Total{" "}
+                          <span className="font-semibold text-brand-strong tabular">
+                            {formatCurrency(
+                              Number(investment.amount) +
+                                Number(investment.expected_return_amount),
+                              investment.currency,
+                            )}
                           </span>
                         </span>
                         <span>
@@ -258,7 +277,12 @@ export default async function InvestmentsPage() {
                   </dl>
 
                   <div className="mt-4 flex items-center gap-2">
-                    <InvestmentDialog plan={plan} availableBalance={available} />
+                    <InvestmentDialog
+                      plan={plan}
+                      availableBalance={available}
+                      tiers={tiers.filter((tier) => tier.plan_id === plan.id)}
+                      hasPin={hasPin}
+                    />
                     <Link
                       href={`/investment-plans/${plan.slug}`}
                       className="text-[12.5px] font-medium text-muted transition-colors hover:text-body"

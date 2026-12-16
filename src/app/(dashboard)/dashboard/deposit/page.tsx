@@ -8,6 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { getSessionProfile } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSetting } from "@/lib/services/settings";
+import { hasTransactionPin } from "@/lib/services/transaction-pin";
 import type {
   BankAccount,
   CryptoNetwork,
@@ -30,7 +31,7 @@ export default async function DepositPage({
   const params = await searchParams;
   const supabase = createAdminClient();
 
-  const [banksRes, networksRes, currencyRes, minAmount, maxAmount] =
+  const [banksRes, networksRes, currencyRes, minAmount, maxAmount, hasPin] =
     await Promise.all([
       supabase
         .from("bank_accounts")
@@ -51,6 +52,7 @@ export default async function DepositPage({
         .order("display_order"),
       getSetting<number>("deposit_min_amount", 10),
       getSetting<number>("deposit_max_amount", 1_000_000),
+      hasTransactionPin(user.id),
     ]);
 
   const bankAccounts = (banksRes.data ?? []) as BankAccount[];
@@ -128,6 +130,8 @@ export default async function DepositPage({
         initialSession={session}
         minAmount={Number(minAmount)}
         maxAmount={Number(maxAmount)}
+        hasPin={hasPin}
+        initialRail={params.method === "crypto" ? "crypto" : "bank"}
       />
     </>
   );

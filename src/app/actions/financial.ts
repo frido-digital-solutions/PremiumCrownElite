@@ -14,6 +14,7 @@ import {
   withdrawalSchema,
 } from "@/lib/validation/schemas";
 import { encryptSecret, lastFour } from "@/lib/services/crypto";
+import { requireTransactionPin } from "@/lib/services/transaction-pin";
 import { sendTemplatedEmail } from "@/lib/email/send";
 import { getSetting } from "@/lib/services/settings";
 import { env } from "@/lib/env";
@@ -73,6 +74,16 @@ export async function submitBankDepositAction(
 
     const { bankAccountId, amount, currency, paymentReference, evidence, notes } =
       parsed.data;
+
+    // The transaction PIN authorises the deposit request. Nothing is recorded
+    // as a payment before it has been checked.
+    const pin = await requireTransactionPin(
+      user.id,
+      String(formData.get("pin") ?? ""),
+    );
+    if (!pin.ok) {
+      return actionFail(pin.error ?? "That transaction PIN is not correct.");
+    }
 
     const { data: currencyRow } = await createAdminClient()
       .from("currencies")
@@ -326,6 +337,16 @@ export async function submitCryptoTxHashAction(
 ): Promise<ActionResult> {
   return runAction(async () => {
     const user = await currentUser();
+
+    // The transaction PIN authorises the payment record. Nothing is written
+    // against the session before it has been checked.
+    const pin = await requireTransactionPin(
+      user.id,
+      String(formData.get("pin") ?? ""),
+    );
+    if (!pin.ok) {
+      return actionFail(pin.error ?? "That transaction PIN is not correct.");
+    }
 
     const parsed = parseWith(cryptoTxHashSchema, {
       depositRequestId: formData.get("depositRequestId"),
@@ -621,6 +642,16 @@ export async function createInvestmentAction(
     const { planId, amount } = parsed.data;
     const supabase = createAdminClient();
 
+    // The transaction PIN authorises the investment. Nothing is written and
+    // no balance moves before it has been checked.
+    const pin = await requireTransactionPin(
+      user.id,
+      String(formData.get("pin") ?? ""),
+    );
+    if (!pin.ok) {
+      return actionFail(pin.error ?? "That transaction PIN is not correct.");
+    }
+
     const { data: plan } = await supabase
       .from("investment_plans")
       .select("*")
@@ -725,6 +756,16 @@ export async function submitWithdrawalAction(
 
     const { withdrawalMethodId, amount, destination, note } = parsed.data;
     const supabase = createAdminClient();
+
+    // The transaction PIN authorises the payout. Nothing is reserved and no
+    // balance moves before it has been checked.
+    const pin = await requireTransactionPin(
+      user.id,
+      String(formData.get("pin") ?? ""),
+    );
+    if (!pin.ok) {
+      return actionFail(pin.error ?? "That transaction PIN is not correct.");
+    }
 
     const { data: method } = await supabase
       .from("withdrawal_methods")

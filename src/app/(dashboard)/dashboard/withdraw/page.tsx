@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { getSessionProfile } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getFinancialSummary } from "@/lib/services/user";
+import { hasTransactionPin } from "@/lib/services/transaction-pin";
 import type { WithdrawalMethod, WithdrawalRequest } from "@/lib/types";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
@@ -23,7 +24,7 @@ export default async function WithdrawPage() {
 
   const supabase = createAdminClient();
 
-  const [methodsRes, requestsRes, summary] = await Promise.all([
+  const [methodsRes, requestsRes, summary, hasPin] = await Promise.all([
     supabase
       .from("withdrawal_methods")
       .select("*")
@@ -35,6 +36,7 @@ export default async function WithdrawPage() {
       .eq("user_id", user.id)
       .order("created_at", { ascending: false }),
     getFinancialSummary(user.id),
+    hasTransactionPin(user.id),
   ]);
 
   const methods = (methodsRes.data ?? []) as WithdrawalMethod[];
@@ -80,7 +82,11 @@ export default async function WithdrawPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <WithdrawalForm methods={methods} availableBalance={available} />
+          <WithdrawalForm
+            methods={methods}
+            availableBalance={available}
+            hasPin={hasPin}
+          />
         </CardContent>
       </Card>
 

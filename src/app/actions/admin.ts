@@ -603,7 +603,7 @@ export async function processInvestmentAction(
           maturity: new Date(
             investment.expected_maturity_date,
           ).toLocaleDateString("en-US"),
-          investment_link: await appUrl("/dashboard/investments/${investmentId}"),
+          investment_link: await appUrl(`/dashboard/investments/${investmentId}`),
           first_name: firstName,
         },
       });
@@ -631,7 +631,7 @@ export async function processInvestmentAction(
           return: Number(fresh?.realized_return_amount ?? 0).toLocaleString("en-US"),
           currency: investment.currency,
           date: new Date().toLocaleString("en-US"),
-          investment_link: await appUrl("/dashboard/investments/${investmentId}"),
+          investment_link: await appUrl(`/dashboard/investments/${investmentId}`),
           first_name: firstName,
         },
       });
@@ -685,7 +685,7 @@ export async function processInvestmentAction(
         vars: {
           reference,
           note: note ?? "This investment was cancelled.",
-          investment_link: await appUrl("/dashboard/investments/${investmentId}"),
+          investment_link: await appUrl(`/dashboard/investments/${investmentId}`),
           first_name: firstName,
         },
       });
@@ -822,6 +822,70 @@ export async function updateUserStatusAction(
 /* -------------------------------------------------------------------------- */
 /* Support                                                                     */
 /* -------------------------------------------------------------------------- */
+
+/**
+ * Tickets that are waiting for an administrator: the customer has sent a
+ * message the desk has not read yet, and the ticket has not been resolved or
+ * closed.
+ *
+ * The sidebar badge and the dashboard tile both call this helper, so the two
+ * numbers can never disagree.
+ */
+export async function countSupportTicketsAwaitingAdmin(): Promise<number> {
+  await requireAdmin();
+
+  const supabase = createAdminClient();
+
+  const { count } = await supabase
+    .from("support_tickets")
+    .select("id", { count: "exact", head: true })
+    .gt("unread_admin", 0)
+    .not("status", "in", "(\"resolved\",\"closed\")");
+
+  return count ?? 0;
+}
+
+/**
+ * Record that the support desk has read the customer's messages.
+ *
+ * This runs from the ticket page (not while it renders), because it writes to
+ * the database and the page itself must stay a pure read.
+ */
+export async function adminMarkTicketReadAction(
+  ticketId: string,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    await requireAdmin();
+
+    if (!ticketId) return actionFail("That ticket could not be identified.");
+
+    const supabase = createAdminClient();
+    const now = new Date().toISOString();
+
+    const { data: updated, error } = await supabase
+      .from("support_messages")
+      .update({ read_by_admin_at: now })
+      .eq("ticket_id", ticketId)
+      .eq("sender_type", "user")
+      .is("read_by_admin_at", null)
+      .select("id");
+
+    if (error) {
+      console.error("[admin] mark read failed:", error.message);
+      return actionFail("The conversation could not be marked as read.");
+    }
+
+    await supabase
+      .from("support_tickets")
+      .update({ unread_admin: 0, updated_at: now })
+      .eq("id", ticketId);
+
+    revalidatePath(`/admin/support/${ticketId}`);
+    revalidatePath("/admin/support");
+
+    return actionOk("Conversation marked as read.", updated?.length ?? 0);
+  });
+}
 
 export async function adminReplyAction(
   _prev: ActionResult | null,
@@ -975,7 +1039,7 @@ export async function updateTicketStatusAction(
           ticketId,
           vars: {
             reference: ticket.reference,
-            ticket_link: await appUrl("/dashboard/support/${ticketId}"),
+            ticket_link: await appUrl(`/dashboard/support/${ticketId}`),
           },
         });
       }
