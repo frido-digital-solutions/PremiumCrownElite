@@ -98,14 +98,19 @@ tables above, and the **SQL Editor** should return no errors.
 
 ### Seeded administrator accounts
 
-| Email                          | Password       | Role          |
-| ------------------------------ | -------------- | ------------- |
-| `admin@premiumcrownelite.com`  | `Admin@12345`  | Super admin   |
-| `support@premiumcrownelite.com`| `Support@12345`| Support agent |
+| Email                          | Role          |
+| ------------------------------ | ------------- |
+| `admin@premiumcrownelite.com`  | Super admin   |
+| `support@premiumcrownelite.com`| Support agent |
 
 These are **console logins only** — they are never emailed and are separate
-from Supabase Auth. Change both passwords immediately from **Admin console →
-Administrators & roles**. The console lives at `/admin/login`.
+from Supabase Auth. Their passwords are **not** written down here: set your
+own from **Admin console → Administrators & roles** the first time you sign
+in, and change them whenever anyone else has had access. The console lives
+at `/admin/login`.
+
+> A password that is published in a public repository is a published
+> password. Keep console credentials out of the repository and out of chat.
 
 ---
 
