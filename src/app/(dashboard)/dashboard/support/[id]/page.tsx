@@ -16,6 +16,7 @@ import {
   replyToTicketAction,
   resolveTicketAction,
 } from "@/app/actions/support";
+import { withSignedAttachments } from "@/lib/services/support-attachments";
 import type { SupportMessage, SupportTicket } from "@/lib/types";
 import { formatDateTime, formatRelative } from "@/lib/utils";
 
@@ -53,9 +54,16 @@ export default async function SupportTicketPage({
     .from("support_messages")
     .select("*")
     .eq("ticket_id", ticket.id)
+    // Internal notes are for the support team only and must never be sent to
+    // the customer's browser, even as hidden props.
+    .eq("is_internal_note", false)
     .order("created_at", { ascending: true });
 
-  const messages = (messageRows ?? []) as SupportMessage[];
+  const messages = await withSignedAttachments(
+    ((messageRows ?? []) as SupportMessage[]).filter(
+      (message) => !message.is_internal_note,
+    ),
+  );
 
   const conversationClosed = CLOSED_STATUSES.includes(ticket.status);
 

@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   CheckCheck,
+  FileText,
   LifeBuoy,
   Lock,
   MessageSquare,
@@ -53,6 +54,13 @@ export function SupportChat({
   const [state, formAction] = useActionState(replyAction, null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const seenRef = useRef(new Set(initialMessages.map((message) => message.id)));
+  const router = useRouter();
+
+  // Attachments arrive with the server-rendered messages, including on a
+  // refresh after a live message, so look them up by message id.
+  const attachmentsByMessage = new Map(
+    initialMessages.map((message) => [message.id, message.attachments ?? []]),
+  );
 
   // The customer reading the conversation is what clears the unread flag.
   const readAction =
@@ -81,6 +89,9 @@ export function SupportChat({
           },
           (payload: { new: Record<string, unknown> }) => {
             const message = payload.new as unknown as SupportMessage;
+            // Defence in depth: the database policy already withholds
+            // internal notes from customers.
+            if (message.is_internal_note && viewerRole === "user") return;
             if (seenRef.current.has(message.id)) return;
             seenRef.current.add(message.id);
             setMessages((current) =>
@@ -88,6 +99,12 @@ export function SupportChat({
                 ? current
                 : [...current, message],
             );
+
+            // Files are saved just after the message, so reload the page
+            // data shortly after to pick up their signed links.
+            if (message.sender_type === "user") {
+              setTimeout(() => router.refresh(), 1500);
+            }
 
             // The conversation is on screen, so a new reply counts as read.
             if (message.sender_type === "admin" && viewerRole === "user") {
@@ -110,7 +127,7 @@ export function SupportChat({
     return () => {
       remove?.();
     };
-  }, [ticketId, viewerRole]);
+  }, [ticketId, viewerRole, router]);
 
   // Opening the conversation marks it as read. This runs in the browser so
   // the page itself only ever reads from the database.
@@ -209,6 +226,86 @@ export function SupportChat({
                   >
                     {message.body}
                   </p>
+
+                  {(() => {
+                    const files =
+                      attachmentsByMessage.get(message.id) ??
+                      message.attachments ??
+                      [];
+                    if (!files.length) return null;
+
+                    return (
+                      <ul
+                        className="mt-2.5 space-y-1.5"
+                        aria-label="Attachments"
+                      >
+                        {files.map((file) => {
+                          const isImage = file.mime_type
+                            ? file.mime_type.startsWith("image/")
+                            : /\.(png|jpe?g|webp|gif|heic)$/i.test(
+                                file.file_name,
+                              );
+                          const rowClass =
+                            "flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[12px] font-medium";
+                          const tone =
+                            isMine && !message.is_internal_note
+                              ? "border-white/20 text-white"
+                              : "border-line bg-surface text-body";
+
+                          return (
+                            <li key={file.id}>
+                              {file.signed_url ? (
+                                <a
+                                  href={file.signed_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className={cn(
+                                    rowClass,
+                                    tone,
+                                    "transition-opacity hover:opacity-80",
+                                  )}
+                                >
+                                  {isImage ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={file.signed_url}
+                                      alt=""
+                                      loading="lazy"
+                                      className="size-10 shrink-0 rounded object-cover"
+                                    />
+                                  ) : (
+                                    <FileText
+                                      className="size-4 shrink-0"
+                                      aria-hidden
+                                    />
+                                  )}
+                                  <span className="min-w-0 truncate">
+                                    {file.file_name}
+                                  </span>
+                                  <span className="sr-only">
+                                    (opens in a new tab)
+                                  </span>
+                                </a>
+                              ) : (
+                                <span className={cn(rowClass, tone, "opacity-70")}>
+                                  <FileText
+                                    className="size-4 shrink-0"
+                                    aria-hidden
+                                  />
+                                  <span className="min-w-0 truncate">
+                                    {file.file_name}
+                                  </span>
+                                  <span className="text-[11px] font-normal">
+                                    unavailable
+                                  </span>
+                                </span>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    );
+                  })()}
 
                   <p
                     className={cn(
@@ -327,7 +424,7 @@ export function SupportChat({
           <p className="text-[13px] text-muted">
             {viewerRole === "admin"
               ? "This ticket is closed. Set the status back to Open to reply again."
-              : "This conversation is closed. Open a new ticket if you need more help."}
+              : "This conversation is closed. Reopen the ticket if you need more help."}
           </p>
         </div>
       )}
