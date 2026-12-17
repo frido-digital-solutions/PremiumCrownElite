@@ -8,7 +8,13 @@ import {
   XIcon,
 } from "@/components/public/social-icons";
 import { getAllLegalPages, getServices } from "@/lib/services/public-content";
-import { getCompanyIdentity } from "@/lib/services/settings";
+import { getCompanyIdentity, getPublicSetting } from "@/lib/services/settings";
+import { BrandLockup } from "@/components/brand/brand-lockup";
+import {
+  DEFAULT_ESTABLISHED_YEAR,
+  formatYearRange,
+  normaliseYear,
+} from "@/lib/brand";
 
 const SOCIAL_ICONS = {
   twitter: XIcon,
@@ -19,11 +25,13 @@ const SOCIAL_ICONS = {
 } as const;
 
 export async function SiteFooter() {
-  const [identity, services, legalPages] = await Promise.all([
+  const [identity, services, legalPages, establishedRaw] = await Promise.all([
     getCompanyIdentity(),
     getServices(),
     getAllLegalPages(),
+    getPublicSetting<number>("company_established_year", DEFAULT_ESTABLISHED_YEAR),
   ]);
+  const establishedYear = normaliseYear(establishedRaw);
 
   const socials = Object.entries(identity.socialLinks ?? {}).filter(
     ([, value]) => Boolean(value),
@@ -40,22 +48,7 @@ export async function SiteFooter() {
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
           {/* About */}
           <div>
-            <Link href="/" className="flex items-center gap-2.5">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-brand text-ink">
-                <svg viewBox="0 0 24 24" className="size-5" fill="none" aria-hidden>
-                  <path
-                    d="M3 17l6-6 4 4 7-7"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </span>
-              <span className="text-[16px] font-semibold tracking-tight text-white">
-                {identity.name}
-              </span>
-            </Link>
+            <BrandLockup tone="light" size={44} href="/" showTagline />
 
             <p className="mt-4 max-w-sm text-[13px] leading-relaxed text-slate-400">
               {identity.description}
@@ -196,7 +189,7 @@ export async function SiteFooter() {
 
         <div className="mt-10 flex flex-col gap-3 border-t border-white/10 pt-7 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-[12px] text-slate-500">
-            © {new Date().getFullYear()} {identity.name}. All rights reserved.
+            © {formatYearRange(establishedYear)} {identity.name}. All rights reserved.
           </p>
           <p className="max-w-xl text-[11.5px] leading-relaxed text-slate-500">
             Investments involve risk and capital is at risk. Returns shown on

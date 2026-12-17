@@ -4,6 +4,8 @@ import { ArrowRight, Building2, Target } from "lucide-react";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { Section, SectionHeading } from "@/components/public/section";
 import { Hero } from "@/components/public/sections/hero";
+import { Heritage } from "@/components/public/sections/heritage";
+import { DEFAULT_ESTABLISHED_YEAR, normaliseYear } from "@/lib/brand";
 import { ServicesGrid } from "@/components/public/sections/services-grid";
 import { PlansGrid } from "@/components/public/sections/plans-grid";
 import { HowItWorks } from "@/components/public/sections/how-it-works";
@@ -43,6 +45,7 @@ export default async function LandingPage() {
     heroCtaSecondary,
     aboutText,
     missionText,
+    establishedRaw,
   ] = await Promise.all([
     getCompanyIdentity(),
     getServices(),
@@ -60,7 +63,9 @@ export default async function LandingPage() {
     getPublicSetting<string>("hero_cta_secondary", "Explore investment plans"),
     getPublicSetting<string>("company_about", ""),
     getPublicSetting<string>("company_mission", ""),
+    getPublicSetting<number>("company_established_year", DEFAULT_ESTABLISHED_YEAR),
   ]);
+  const establishedYear = normaliseYear(establishedRaw);
 
   return (
     <>
@@ -70,7 +75,10 @@ export default async function LandingPage() {
         subtitle={heroSubtitle}
         ctaPrimary={heroCtaPrimary}
         ctaSecondary={heroCtaSecondary}
+        establishedYear={establishedYear}
       />
+
+      <Heritage establishedYear={establishedYear} />
 
       {/* About */}
       <Section tone="surface">

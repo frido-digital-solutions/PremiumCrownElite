@@ -9,13 +9,14 @@ export interface BrandLockupProps {
   tone?: "light" | "dark";
   size?: number;
   href?: string | null;
-  /** Renders the small "Premium wealth management" line under the wordmark. */
+  /** Renders the "Private wealth house" line under the wordmark. */
   showTagline?: boolean;
   animated?: boolean;
 }
 
 /**
- * The Premium Crown Elite lockup: crown mark + wordmark.
+ * The Premium Crown Elite lockup: shield-and-crown emblem beside a stacked
+ * serif wordmark.
  */
 export function BrandLockup({
   className,
@@ -25,30 +26,38 @@ export function BrandLockup({
   showTagline = false,
   animated = false,
 }: BrandLockupProps) {
+  const light = tone === "light";
   const content = (
     <span className={cn("flex items-center gap-3", className)}>
       <BrandMark size={size} animated={animated} />
       <span className="flex min-w-0 flex-col leading-none">
         <span
           className={cn(
-            "font-display text-[15px] font-semibold tracking-[0.16em] uppercase",
-            tone === "light" ? "text-white" : "text-ink",
+            "font-display text-[19px] font-semibold tracking-[0.04em]",
+            light ? "text-white" : "text-ink",
           )}
         >
           Premium Crown
-          <span className={tone === "light" ? "text-gold-soft" : "text-brand-strong"}>
-            {" "}
+        </span>
+        <span className="mt-1.5 flex items-center gap-2">
+          <span className={cn("h-px w-4", light ? "bg-gold-soft/70" : "bg-gold")} />
+          <span
+            className={cn(
+              "text-[9.5px] font-semibold uppercase tracking-[0.42em]",
+              light ? "text-gold-soft" : "text-gold-deep",
+            )}
+          >
             Elite
           </span>
         </span>
         {showTagline ? (
           <span
             className={cn(
-              "mt-1 text-[10px] font-medium tracking-[0.22em] uppercase",
-              tone === "light" ? "text-white/45" : "text-muted",
+              "mt-1.5 text-[10px] font-medium uppercase tracking-[0.22em]",
+              light ? "text-white/45" : "text-muted",
             )}
           >
-            Private wealth management
+            Private wealth house
           </span>
         ) : null}
       </span>

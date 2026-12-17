@@ -54,17 +54,19 @@ export function SectionHeading({
       {eyebrow ? (
         <p
           className={cn(
-            "text-[11px] font-semibold uppercase tracking-[0.14em]",
-            invert ? "text-brand" : "text-brand-strong",
+            "flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.28em]",
+            align === "center" && "justify-center",
+            invert ? "text-gold-soft" : "text-gold-deep",
           )}
         >
+          <span className="h-px w-8 bg-gold" aria-hidden />
           {eyebrow}
         </p>
       ) : null}
       <h2
         className={cn(
-          "mt-2.5 text-[27px] font-semibold leading-[1.2] tracking-[-0.02em] sm:text-[32px]",
-          invert ? "text-white" : "text-body",
+          "mt-4 font-display text-[34px] font-medium leading-[1.08] text-balance sm:text-[44px]",
+          invert ? "text-white" : "text-ink",
         )}
       >
         {title}
