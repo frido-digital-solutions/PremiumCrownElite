@@ -24,7 +24,7 @@ export function Partnerships({
               <img
                 src={partnership.logo_url}
                 alt={partnership.name}
-                className="h-8 w-auto max-w-[130px] object-contain opacity-85 transition-opacity group-hover:opacity-100"
+                className="h-10 w-auto max-w-[120px] object-contain opacity-90 transition-opacity group-hover:opacity-100"
               />
             ) : (
               <span className="font-display text-[15px] font-semibold uppercase tracking-[0.2em] text-ink sm:text-[16px]">
