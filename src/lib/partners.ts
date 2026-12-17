@@ -11,7 +11,7 @@ export const DEFAULT_PARTNERSHIPS: Partnership[] = [
   {
     id: "swift",
     name: "SWIFT",
-    logo_url: null,
+    logo_url: "/partners/swift.svg",
     website_url: "https://www.swift.com",
     description: "Global payments messaging",
     is_active: true,
@@ -20,7 +20,7 @@ export const DEFAULT_PARTNERSHIPS: Partnership[] = [
   {
     id: "visa",
     name: "Visa",
-    logo_url: null,
+    logo_url: "/partners/visa.svg",
     website_url: "https://www.visa.com",
     description: "Card payment network",
     is_active: true,
@@ -29,7 +29,7 @@ export const DEFAULT_PARTNERSHIPS: Partnership[] = [
   {
     id: "mastercard",
     name: "Mastercard",
-    logo_url: null,
+    logo_url: "/partners/mastercard.svg",
     website_url: "https://www.mastercard.com",
     description: "Card payment network",
     is_active: true,
@@ -38,7 +38,7 @@ export const DEFAULT_PARTNERSHIPS: Partnership[] = [
   {
     id: "coinbase",
     name: "Coinbase",
-    logo_url: null,
+    logo_url: "/partners/coinbase.svg",
     website_url: "https://www.coinbase.com",
     description: "Digital asset custody",
     is_active: true,
@@ -47,7 +47,7 @@ export const DEFAULT_PARTNERSHIPS: Partnership[] = [
   {
     id: "binance",
     name: "Binance",
-    logo_url: null,
+    logo_url: "/partners/binance.svg",
     website_url: "https://www.binance.com",
     description: "Digital asset exchange",
     is_active: true,

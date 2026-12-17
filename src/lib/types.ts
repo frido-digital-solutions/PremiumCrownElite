@@ -566,6 +566,8 @@ export interface SupportAttachment {
   size_bytes: number | null;
   uploaded_by: string | null;
   created_at: string;
+  /** Short-lived signed URL, added on the server for display only. */
+  signed_url?: string | null;
 }
 
 export interface Notification {

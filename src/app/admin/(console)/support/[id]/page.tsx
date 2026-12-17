@@ -14,6 +14,8 @@ import {
   adminReplyAction,
   updateTicketStatusAction,
 } from "@/app/actions/admin";
+import { withSignedAttachments } from "@/lib/services/support-attachments";
+import type { SupportMessage } from "@/lib/types";
 import { formatDateTime, formatRelative } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -110,7 +112,9 @@ export default async function AdminSupportTicketPage({
     .eq("ticket_id", ticket.id)
     .order("created_at", { ascending: true });
 
-  const messages = messageRows ?? [];
+  const messages = await withSignedAttachments(
+    (messageRows ?? []) as SupportMessage[],
+  );
 
   const profile = ticket.profiles as unknown as {
     email?: string;

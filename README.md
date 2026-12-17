@@ -72,7 +72,7 @@ existing codes unreadable, so set it before you go live.
 ## 3. Create the database
 
 Open your Supabase project → **SQL Editor** → **New query**, and run each file
-below in order, one file per query. All fourteen files are idempotent, so running
+below in order, one file per query. All seventeen files are idempotent, so running
 them twice is safe.
 
 | #   | File                                           | What it creates                                                                                                                                                |
@@ -92,6 +92,8 @@ them twice is safe.
 | 13  | `supabase/migrations/013_onboarding_progress.sql` | `fn_save_onboarding_progress(uuid,int,jsonb)` — persists each wizard step server-side without ever overwriting a stored answer with an empty value |
 | 14  | `supabase/migrations/014_function_privilege_hardening.sql` | Revokes `PUBLIC`/`anon`/`authenticated` EXECUTE on every `SECURITY DEFINER` function (Postgres grants `PUBLIC` by default, so a plain `REVOKE … FROM anon` leaves the door open) and grants `service_role` only. `fn_user_financial_summary` stays customer-facing and enforces ownership inside the function |
 | 15  | `supabase/migrations/015_payment_rails_admin.sql` | Branding columns on `crypto_networks`, the published catalogue of 14 networks with their logos, windows and limits, the single receiving bank account, and the removal of the last "Vertex Capital" text in the seed data |
+| 16  | `supabase/migrations/016_transaction_pin.sql`  | `transaction_pins` — the hashed 4-digit transaction PIN with its attempt counter and lock-out, reachable by the service role only |
+| 17  | `supabase/migrations/017_support_internal_notes_rls.sql` | Tightens the customer read policies on `support_messages` and `support_attachments` so administrator-only internal notes (and their files) can never be read by the customer over the API or Realtime. Runs in one transaction |
 
 When every file has run, the **Schema** section in Supabase should show the
 tables above, and the **SQL Editor** should return no errors.
