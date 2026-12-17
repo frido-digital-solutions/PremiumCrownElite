@@ -7,21 +7,19 @@ import { Hero } from "@/components/public/sections/hero";
 import { ServicesGrid } from "@/components/public/sections/services-grid";
 import { PlansGrid } from "@/components/public/sections/plans-grid";
 import { HowItWorks } from "@/components/public/sections/how-it-works";
-import { Partnerships, Stats } from "@/components/public/sections/partnerships";
+import { Partnerships } from "@/components/public/sections/partnerships";
 import { DEFAULT_PARTNERSHIPS } from "@/lib/partners";
 import { Testimonials } from "@/components/public/sections/testimonials";
 import { FaqAccordion } from "@/components/public/sections/faq-accordion";
 import { CtaBanner } from "@/components/public/sections/cta-banner";
 import {
   getFaqs,
-  getGiftCardBrands,
-  getLiveStats,
   getPartnerships,
   getPublicPlans,
   getServices,
   getTestimonials,
 } from "@/lib/services/public-content";
-import { getCompanyIdentity, getPublicSetting, readJson } from "@/lib/services/settings";
+import { getCompanyIdentity, getPublicSetting } from "@/lib/services/settings";
 
 export const metadata: Metadata = {
   title: "Smart capital. Steady growth.",
@@ -38,9 +36,6 @@ export default async function LandingPage() {
     testimonials,
     faqs,
     partnerships,
-    brands,
-    liveStats,
-    configuredStats,
     heroEyebrow,
     heroTitle,
     heroSubtitle,
@@ -55,9 +50,6 @@ export default async function LandingPage() {
     getTestimonials(),
     getFaqs(),
     getPartnerships(),
-    getGiftCardBrands(),
-    getLiveStats(),
-    getPublicSetting<unknown>("public_stats", []),
     getPublicSetting<string>("hero_eyebrow", "FINANCIAL SERVICES, BUILT TO OPERATE"),
     getPublicSetting<string>("hero_title", "Put your capital to work, with clarity."),
     getPublicSetting<string>(
@@ -69,39 +61,6 @@ export default async function LandingPage() {
     getPublicSetting<string>("company_about", ""),
     getPublicSetting<string>("company_mission", ""),
   ]);
-
-  const adminStats = readJson<{ label: string; value: string; hint?: string }[]>(
-    configuredStats,
-    [],
-  );
-
-  // Only show statistics that come from approved configuration or live
-  // platform data — never invented figures.
-  const stats =
-    adminStats.length > 0
-      ? adminStats.slice(0, 4)
-      : [
-          {
-            label: "Registered accounts",
-            value: liveStats.accounts.toLocaleString("en-US"),
-            hint: "Live platform count",
-          },
-          {
-            label: "Investment plans",
-            value: liveStats.plans.toLocaleString("en-US"),
-            hint: "Currently available",
-          },
-          {
-            label: "Gift card brands",
-            value: brands.length.toLocaleString("en-US"),
-            hint: "Accepted for exchange",
-          },
-          {
-            label: "Services offered",
-            value: services.length.toLocaleString("en-US"),
-            hint: "Across one account",
-          },
-        ];
 
   return (
     <>
@@ -240,17 +199,6 @@ export default async function LandingPage() {
         <Partnerships
           partnerships={partnerships.length ? partnerships : DEFAULT_PARTNERSHIPS}
         />
-      </Section>
-
-      {/* Statistics */}
-      <Section tone="ink" className="!py-16 sm:!py-20">
-        <SectionHeading
-          invert
-          eyebrow="By the numbers"
-          title="The platform, measured."
-          description="Figures below come from live platform data or administrator-approved configuration."
-        />
-        <Stats stats={stats} />
       </Section>
 
       {/* Testimonials */}
