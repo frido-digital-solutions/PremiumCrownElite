@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { actionFail, actionOk, runAction, type ActionResult } from "@/lib/api";
 import { contactFormSchema, parseWith } from "@/lib/validation/schemas";
 import { sendTemplatedEmail } from "@/lib/email/send";
-import { getSetting } from "@/lib/services/settings";
+import { notifySupportDesk } from "@/lib/services/support-notifications";
 
 /**
  * Public contact form.
@@ -55,23 +55,17 @@ export async function contactAction(
       );
     }
 
-    const supportEmail = await getSetting<string>(
-      "support_email",
-      "fridaysimon57@gmail.com",
-    );
-
-    await sendTemplatedEmail({
-      key: "support_ticket_created",
-      to: supportEmail,
-      vars: {
-        reference,
-        subject,
-        category: "General enquiry",
-        priority: "Normal",
-        customer: `${name} (${email})`,
-        description: message,
-        admin_ticket_link: `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/admin/support/${ticket?.id ?? ""}`,
-      },
+    await notifySupportDesk({
+      userId: null,
+      ticketId: ticket?.id ?? null,
+      customer: `${name} (${email})`,
+      dedupeKey: email.trim().toLowerCase(),
+      reference,
+      subject,
+      category: "General enquiry",
+      priority: "Normal",
+      description: message,
+      adminPath: `/admin/support/${ticket?.id ?? ""}`,
     });
 
     await sendTemplatedEmail({

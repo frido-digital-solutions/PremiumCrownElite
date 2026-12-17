@@ -135,11 +135,6 @@ export async function submitBankDepositAction(
       );
     }
 
-    const supportEmail = await getSetting<string>(
-      "support_email",
-      "fridaysimon57@gmail.com",
-    );
-
     await sendTemplatedEmail({
       key: "deposit_submitted",
       to: user.email ?? "",
@@ -154,19 +149,6 @@ export async function submitBankDepositAction(
       },
     });
 
-    await sendTemplatedEmail({
-      key: "support_ticket_created",
-      to: supportEmail,
-      vars: {
-        reference: ref,
-        subject: `Deposit request ${ref}`,
-        category: "Deposit",
-        priority: "Normal",
-        customer: user.email ?? "",
-        description: `A bank deposit of ${amount} ${currencyRow.code} was submitted and is awaiting verification.`,
-        admin_ticket_link: await appUrl("/admin/deposits"),
-      },
-    });
 
     revalidatePath("/dashboard");
     revalidatePath("/dashboard/transactions");
@@ -436,11 +418,6 @@ export async function submitCryptoTxHashAction(
       status: "pending",
     });
 
-    const supportEmail = await getSetting<string>(
-      "support_email",
-      "fridaysimon57@gmail.com",
-    );
-
     const asset = network?.asset ?? "Crypto";
     const networkName = network?.network ?? "";
 
@@ -458,19 +435,6 @@ export async function submitCryptoTxHashAction(
       },
     });
 
-    await sendTemplatedEmail({
-      key: "support_ticket_created",
-      to: supportEmail,
-      vars: {
-        reference: request.reference,
-        subject: `Crypto deposit ${request.reference} — ${asset}/${networkName}`,
-        category: "Deposit",
-        priority: "Normal",
-        customer: user.email ?? "",
-        description: `A ${asset} deposit of ${request.amount} was submitted with transaction hash ${txHash}.`,
-        admin_ticket_link: await appUrl("/admin/deposits?method=crypto"),
-      },
-    });
 
     revalidatePath("/dashboard");
     revalidatePath("/dashboard/transactions");
@@ -577,11 +541,6 @@ export async function submitGiftCardAction(
       );
     }
 
-    const supportEmail = await getSetting<string>(
-      "support_email",
-      "fridaysimon57@gmail.com",
-    );
-
     await sendTemplatedEmail({
       key: "giftcard_submitted",
       to: user.email ?? "",
@@ -596,19 +555,6 @@ export async function submitGiftCardAction(
       },
     });
 
-    await sendTemplatedEmail({
-      key: "support_ticket_created",
-      to: supportEmail,
-      vars: {
-        reference: ref,
-        subject: `Gift card exchange ${ref} — ${brand.name}`,
-        category: "Gift card exchange",
-        priority: "Normal",
-        customer: user.email ?? "",
-        description: `A ${brand.name} gift card worth ${cardValue} ${currency} was submitted for review with ${images.length} image(s).`,
-        admin_ticket_link: await appUrl("/admin/gift-cards"),
-      },
-    });
 
     revalidatePath("/dashboard");
     revalidatePath("/dashboard/gift-cards");
