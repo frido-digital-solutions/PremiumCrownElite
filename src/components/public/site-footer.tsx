@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Mail, MapPin, Phone } from "lucide-react";
+import { Mail, Phone } from "lucide-react";
 import {
   FacebookIcon,
   InstagramIcon,
@@ -155,12 +155,6 @@ export async function SiteFooter() {
                   </a>
                 </li>
               ) : null}
-              {identity.address ? (
-                <li className="flex items-start gap-2.5 text-[13px]">
-                  <MapPin className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
-                  <span className="text-slate-400">{identity.address}</span>
-                </li>
-              ) : null}
             </ul>
           </div>
         </div>
@@ -197,11 +191,6 @@ export async function SiteFooter() {
         <div className="mt-10 flex flex-col gap-3 border-t border-white/10 pt-7 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-[12px] text-slate-500">
             © {new Date().getFullYear()} {identity.name}. All rights reserved.
-          </p>
-          <p className="max-w-xl text-[11.5px] leading-relaxed text-slate-500">
-            Investments involve risk and capital is at risk. Returns shown on
-            this site describe the terms applicable at the time of subscription
-            and are not a guarantee of future performance.
           </p>
         </div>
       </div>

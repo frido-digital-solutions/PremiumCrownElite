@@ -19,7 +19,7 @@ import {
   getServices,
   getTestimonials,
 } from "@/lib/services/public-content";
-import { getCompanyIdentity, getPublicSetting } from "@/lib/services/settings";
+import { getPublicSetting } from "@/lib/services/settings";
 
 export const metadata: Metadata = {
   title: "Smart capital. Steady growth.",
@@ -30,7 +30,6 @@ export const metadata: Metadata = {
 
 export default async function LandingPage() {
   const [
-    identity,
     services,
     plans,
     testimonials,
@@ -41,10 +40,8 @@ export default async function LandingPage() {
     heroSubtitle,
     heroCtaPrimary,
     heroCtaSecondary,
-    aboutText,
     missionText,
   ] = await Promise.all([
-    getCompanyIdentity(),
     getServices(),
     getPublicPlans(),
     getTestimonials(),
@@ -58,7 +55,6 @@ export default async function LandingPage() {
     ),
     getPublicSetting<string>("hero_cta_primary", "Create an account"),
     getPublicSetting<string>("hero_cta_secondary", "Explore investment plans"),
-    getPublicSetting<string>("company_about", ""),
     getPublicSetting<string>("company_mission", ""),
   ]);
 
@@ -81,9 +77,6 @@ export default async function LandingPage() {
               eyebrow="About the company"
               title="A financial platform built around clarity, not complexity."
             />
-            <p className="mt-5 text-[14px] leading-relaxed text-muted">
-              {aboutText || identity.about || identity.description}
-            </p>
             {missionText ? (
               <div className="mt-6 flex gap-3.5 rounded-card border-l-2 border-brand bg-surface-2 p-4">
                 <Target className="mt-0.5 size-[18px] shrink-0 text-brand" aria-hidden />
@@ -163,7 +156,6 @@ export default async function LandingPage() {
         <SectionHeading
           eyebrow="Investment plans"
           title="Products with the terms written down."
-          description="Each plan publishes its minimum and maximum amount, duration, applicable return and risk level before you subscribe. Only plans that are approved and currently available are listed here."
         />
         <PlansGrid plans={plans.slice(0, 6)} />
         {plans.length > 3 ? (
