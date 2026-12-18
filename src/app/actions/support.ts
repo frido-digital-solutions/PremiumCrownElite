@@ -6,10 +6,9 @@ import { getUser } from "@/lib/supabase/server";
 import { actionFail, actionOk, runAction, type ActionResult } from "@/lib/api";
 import { parseWith, ticketReplySchema, ticketSchema } from "@/lib/validation/schemas";
 import { sendTemplatedEmail } from "@/lib/email/send";
-import { sendEmail } from "@/lib/email/brevo";
-import { getSetting } from "@/lib/services/settings";
 import { env } from "@/lib/env";
 import { appUrl } from "@/lib/services/origin";
+import { notifySupportDesk } from "@/lib/services/support-notifications";
 
 async function currentUser() {
   const user = await getUser();
@@ -110,24 +109,17 @@ export async function createTicketAction(
       .update({ last_reply_at: new Date().toISOString(), last_reply_by: "user" })
       .eq("id", ticket.id);
 
-    const supportEmail = await getSetting<string>(
-      "support_email",
-      "fridaysimon57@gmail.com",
-    );
-
-    await sendTemplatedEmail({
-      key: "support_ticket_created",
-      to: supportEmail,
+    await notifySupportDesk({
+      userId: user.id,
       ticketId: ticket.id,
-      vars: {
-        reference: ref,
-        subject,
-        category,
-        priority,
-        customer: user.email ?? "",
-        description,
-        admin_ticket_link: await appUrl(`/admin/support/${ticket.id}`),
-      },
+      customer: user.email ?? "",
+      dedupeKey: user.id,
+      reference: ref,
+      subject,
+      category,
+      priority,
+      description,
+      adminPath: `/admin/support/${ticket.id}`,
     });
 
     revalidatePath("/dashboard/support");
@@ -165,7 +157,7 @@ export async function replyToTicketAction(
 
     const { data: ticket } = await supabase
       .from("support_tickets")
-      .select("id, user_id, reference, subject, status")
+      .select("id, user_id, reference, subject, status, category, priority")
       .eq("id", ticketId)
       .eq("user_id", user.id)
       .maybeSingle();
@@ -236,6 +228,21 @@ export async function replyToTicketAction(
         unread_admin: 1,
       })
       .eq("id", ticket.id);
+
+    // The desk is told that the customer wrote, unless they have already
+    // been told about this customer in the last hour.
+    await notifySupportDesk({
+      userId: user.id,
+      ticketId: ticket.id,
+      customer: user.email ?? "",
+      dedupeKey: user.id,
+      reference: ticket.reference,
+      subject: ticket.subject,
+      category: ticket.category,
+      priority: ticket.priority,
+      description: parsed.data.body.slice(0, 500),
+      adminPath: `/admin/support/${ticket.id}`,
+    });
 
     revalidatePath(`/dashboard/support/${ticket.id}`);
     revalidatePath("/dashboard/support");
@@ -326,24 +333,6 @@ export async function closeTicketAction(
 
     // Tell the desk that the customer has finished with the conversation, so
     // nobody picks the ticket up again.
-    const supportEmail = await getSetting<string>(
-      "support_email",
-      "fridaysimon57@gmail.com",
-    );
-
-    const adminLink = await appUrl(`/admin/support/${ticket.id}`);
-
-    const mail = await sendEmail({
-      to: supportEmail,
-      subject: `Ticket ${ticket.reference} was closed by the customer`,
-      html: `<p><strong>${ticket.reference}</strong> was closed by the customer.</p><p>Subject: ${ticket.subject}</p><p><a href="${adminLink}">Open the ticket</a></p>`,
-      text: `Ticket ${ticket.reference} was closed by the customer. Subject: ${ticket.subject}. Open it here: ${adminLink}`,
-    });
-
-    if (!mail.ok) {
-      console.error("[support] admin close notice failed:", mail.error);
-    }
-
     revalidatePath(`/dashboard/support/${ticket.id}`);
     revalidatePath("/dashboard/support");
 
@@ -358,7 +347,7 @@ export async function reopenTicketAction(ticketId: string): Promise<void> {
 
     const { data: ticket } = await supabase
       .from("support_tickets")
-      .select("id, reference, status")
+      .select("id, reference, status, subject, category, priority")
       .eq("id", ticketId)
       .eq("user_id", user.id)
       .maybeSingle();
@@ -379,19 +368,17 @@ export async function reopenTicketAction(ticketId: string): Promise<void> {
       })
       .eq("id", ticket.id);
 
-    const supportEmail = await getSetting<string>(
-      "support_email",
-      "fridaysimon57@gmail.com",
-    );
-
-    await sendTemplatedEmail({
-      key: "support_reopened",
-      to: supportEmail,
+    await notifySupportDesk({
+      userId: user.id,
       ticketId: ticket.id,
-      vars: {
-        reference: ticket.reference,
-        ticket_link: await appUrl(`/admin/support/${ticket.id}`),
-      },
+      customer: user.email ?? "A customer",
+      dedupeKey: user.id,
+      reference: ticket.reference,
+      subject: `Ticket ${ticket.reference} was reopened`,
+      category: ticket.category,
+      priority: ticket.priority,
+      description: `The customer reopened "${ticket.subject}".`,
+      adminPath: `/admin/support/${ticket.id}`,
     });
 
     revalidatePath(`/dashboard/support/${ticket.id}`);
