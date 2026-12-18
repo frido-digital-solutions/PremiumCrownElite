@@ -15,8 +15,9 @@ export interface BrandLockupProps {
 }
 
 /**
- * The Premium Crown Elite lockup: shield-and-crown emblem beside a stacked
- * serif wordmark.
+ * The Premium Crown Elite lockup: the monogram seal beside a stacked
+ * wordmark. The seal carries the colour, the wordmark stays typographic, so
+ * the identity reads the same at every size.
  */
 export function BrandLockup({
   className,
@@ -29,18 +30,22 @@ export function BrandLockup({
   const light = tone === "light";
   const content = (
     <span className={cn("flex items-center gap-3", className)}>
-      <BrandMark size={size} animated={animated} />
+      <BrandMark
+        size={size}
+        animated={animated}
+        className={light ? "text-gold-soft" : "text-ink"}
+      />
       <span className="flex min-w-0 flex-col leading-none">
         <span
           className={cn(
-            "font-display text-[19px] font-semibold tracking-[0.04em]",
+            "font-display text-[19px] font-semibold leading-none tracking-[0.01em]",
             light ? "text-white" : "text-ink",
           )}
         >
           Premium Crown
         </span>
         <span className="mt-1.5 flex items-center gap-2">
-          <span className={cn("h-px w-4", light ? "bg-gold-soft/70" : "bg-gold")} />
+          <span className={cn("h-px w-4", light ? "bg-gold-soft/60" : "bg-gold")} />
           <span
             className={cn(
               "text-[9.5px] font-semibold uppercase tracking-[0.42em]",

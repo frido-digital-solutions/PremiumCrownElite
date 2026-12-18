@@ -1,6 +1,11 @@
 import { cn } from "@/lib/utils";
 
-/** Consistent page section wrapper. */
+/**
+ * Consistent page section wrapper.
+ *
+ * The public site runs on a warm paper rhythm rather than the cool grey the
+ * product dashboard uses, so the marketing pages read as their own surface.
+ */
 export function Section({
   children,
   className,
@@ -13,28 +18,29 @@ export function Section({
   id?: string;
 }) {
   const tones = {
-    surface: "bg-surface",
-    canvas: "bg-canvas",
-    ink: "bg-ink text-white",
+    surface: "bg-white",
+    canvas: "bg-[#f7f3ec]",
+    ink: "bg-[#0b1220] text-white",
   } as const;
 
   return (
     <section
       id={id}
-      className={cn("py-16 sm:py-20 lg:py-24", tones[tone], className)}
+      className={cn("py-20 sm:py-24 lg:py-32", tones[tone], className)}
     >
       <div className="mx-auto max-w-[1200px] px-5 sm:px-6 lg:px-8">{children}</div>
     </section>
   );
 }
 
-/** Eyebrow + heading + optional supporting copy. */
+/** Eyebrow pill + heading + optional supporting copy. */
 export function SectionHeading({
   eyebrow,
   title,
   description,
   align = "center",
   invert = false,
+  highlight,
   className,
 }: {
   eyebrow?: string;
@@ -42,40 +48,61 @@ export function SectionHeading({
   description?: string;
   align?: "center" | "left";
   invert?: boolean;
+  /** A single word in the title that carries the accent colour. */
+  highlight?: string;
   className?: string;
 }) {
+  const heading = highlight ? (
+    <>
+      {title.split(highlight)[0]}
+      <span className={invert ? "text-gold-soft" : "text-gold-deep"}>{highlight}</span>
+      {title.split(highlight)[1]}
+    </>
+  ) : (
+    title
+  );
+
   return (
     <div
       className={cn(
-        align === "center" ? "mx-auto max-w-2xl text-center" : "max-w-2xl",
+        align === "center" ? "mx-auto max-w-3xl text-center" : "max-w-3xl",
         className,
       )}
     >
       {eyebrow ? (
         <p
           className={cn(
-            "flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.28em]",
-            align === "center" && "justify-center",
-            invert ? "text-gold-soft" : "text-gold-deep",
+            "inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.24em]",
+            invert
+              ? "border-white/20 text-gold-soft"
+              : "border-gold/35 bg-gold/[0.06] text-gold-deep",
           )}
         >
-          <span className="h-px w-8 bg-gold" aria-hidden />
+          <span
+            className={cn(
+              "size-1.5 rotate-45",
+              invert ? "bg-gold-soft" : "bg-gold",
+            )}
+            aria-hidden
+          />
           {eyebrow}
         </p>
       ) : null}
+
       <h2
         className={cn(
-          "mt-4 font-display text-[34px] font-medium leading-[1.08] text-balance sm:text-[44px]",
+          "mt-6 font-display text-[34px] font-medium leading-[1.06] tracking-[-0.015em] text-balance sm:text-[46px] lg:text-[56px]",
           invert ? "text-white" : "text-ink",
         )}
       >
-        {title}
+        {heading}
       </h2>
+
       {description ? (
         <p
           className={cn(
-            "mt-3.5 text-[14px] leading-relaxed",
-            invert ? "text-slate-400" : "text-muted",
+            "mt-5 text-[15.5px] leading-relaxed",
+            invert ? "text-slate-300" : "text-muted",
           )}
         >
           {description}

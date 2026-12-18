@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type {
   Faq,
   GiftCardBrand,
@@ -113,6 +114,47 @@ export const getActiveAnnouncements = cache(async () => {
     .order("created_at", { ascending: false })
     .limit(3);
   return data ?? [];
+});
+
+/**
+ * Platform figures published on the home page.
+ *
+ * Aggregates only, read with the service role because clients may not see one
+ * another's rows. Nothing here identifies an account or a transaction — it is
+ * the house stating what its own platform has done.
+ */
+export const getLandingStats = cache(async () => {
+  const supabase = createAdminClient();
+
+  const [accounts, plans, services, deposits] = await Promise.all([
+    supabase.from("profiles").select("id", { count: "exact", head: true }),
+    supabase
+      .from("investment_plans")
+      .select("id", { count: "exact", head: true })
+      .eq("is_public", true)
+      .eq("status", "active"),
+    supabase
+      .from("services")
+      .select("id", { count: "exact", head: true })
+      .eq("is_active", true),
+    supabase
+      .from("transactions")
+      .select("amount")
+      .eq("type", "deposit")
+      .eq("status", "completed"),
+  ]);
+
+  const deposited = (deposits.data ?? []).reduce(
+    (total, row) => total + Number(row.amount ?? 0),
+    0,
+  );
+
+  return {
+    accounts: accounts.count ?? 0,
+    plans: plans.count ?? 0,
+    services: services.count ?? 0,
+    deposited,
+  };
 });
 
 /** Live platform counters used in the statistics section. */

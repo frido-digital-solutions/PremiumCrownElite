@@ -7,6 +7,7 @@ import {
   ShieldCheck,
   UserCheck,
 } from "lucide-react";
+import { Reveal } from "@/components/public/landing/reveal";
 
 const STEPS = [
   {
@@ -46,31 +47,37 @@ const STEPS = [
   },
 ];
 
+/**
+ * The journey.
+ *
+ * Seven steps, the same for every service: the flow a client actually walks,
+ * written once and reused everywhere.
+ */
 export function HowItWorks() {
   return (
-    <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="mt-16 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
       {STEPS.map((step, index) => {
         const Icon = step.icon;
         return (
-          <div
-            key={step.title}
-            className="relative rounded-card border border-line bg-surface p-5 shadow-card"
-          >
-            <div className="flex items-center justify-between">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-surface-2 text-brand-strong">
-                <Icon className="size-[18px]" aria-hidden />
-              </span>
-              <span className="text-[26px] font-semibold leading-none text-line tabular">
-                {String(index + 1).padStart(2, "0")}
-              </span>
+          <Reveal key={step.title} delay={index * 60}>
+            <div className="group relative flex h-full flex-col rounded-[24px] border border-black/[0.07] bg-white p-7 transition-[transform,box-shadow,border-color] duration-500 hover:-translate-y-1 hover:border-gold/35 hover:shadow-[0_22px_50px_-30px_rgba(11,18,32,0.45)]">
+              <div className="flex items-center justify-between">
+                <span className="flex size-12 items-center justify-center rounded-2xl border border-gold/25 bg-gold/[0.06] text-gold-deep transition-colors duration-500 group-hover:bg-gold group-hover:text-ink">
+                  <Icon className="size-5" aria-hidden />
+                </span>
+                <span className="font-display text-[34px] font-medium leading-none text-black/[0.08] tabular">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+              </div>
+
+              <h3 className="mt-6 font-display text-[21px] font-medium leading-snug text-ink">
+                {step.title}
+              </h3>
+              <p className="mt-2.5 text-[13px] leading-relaxed text-muted">
+                {step.body}
+              </p>
             </div>
-            <h3 className="mt-4 text-[14.5px] font-semibold tracking-tight text-body">
-              {step.title}
-            </h3>
-            <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
-              {step.body}
-            </p>
-          </div>
+          </Reveal>
         );
       })}
     </div>

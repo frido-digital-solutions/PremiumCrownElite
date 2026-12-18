@@ -364,6 +364,107 @@ body {
 }
 
 /* ==========================================================================
+   Landing page layer
+   The home page carries its own surface rhythm — a deep ground, warm paper
+   sections and one gold accent — so these tokens and motions live here
+   rather than in the product palette the dashboard uses.
+   ========================================================================== */
+
+@keyframes lp-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes lp-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(3%, -2%, 0) scale(1.08);
+    opacity: 0.8;
+  }
+}
+
+@keyframes lp-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-12px);
+  }
+}
+
+@keyframes lp-pulse-line {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scaleY(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scaleY(1.35);
+  }
+}
+
+@keyframes pce-mark-draw {
+  from {
+    stroke-dashoffset: 520;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.pce-mark-draw {
+  stroke-dasharray: 520;
+  animation: pce-mark-draw 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@utility lp-marquee-track {
+  animation: lp-marquee 38s linear infinite;
+}
+
+@utility lp-marquee-pause {
+  animation-play-state: paused;
+}
+
+@utility lp-marquee-mask {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 8%,
+    #000 92%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 8%,
+    #000 92%,
+    transparent
+  );
+}
+
+@utility lp-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.35'/%3E%3C/svg%3E");
+}
+
+@utility lp-paper {
+  background-color: #f7f3ec;
+}
+
+@utility lp-paper-line {
+  border-color: #e7dfd2;
+}
+
+/* ==========================================================================
    Accessibility
    ========================================================================== */
 

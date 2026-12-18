@@ -1,93 +1,93 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { BrandMark } from "@/components/brand/brand-mark";
 import { buttonStyles } from "@/components/ui/button-styles";
 
 const ASSURANCES = [
   "Verified before credited",
-  "Encrypted card details",
+  "Every movement PIN-protected",
   "Full transaction ledger",
   "A named human on support",
 ];
 
+/**
+ * The opening statement.
+ *
+ * A single deep ground, one gold accent and one idea: capital that is put to
+ * work with terms written down. Everything on this band is true of the
+ * platform — the assurances are product behaviour, not slogans.
+ */
 export function Hero({
   eyebrow,
   title,
   subtitle,
   ctaPrimary,
   ctaSecondary,
-  establishedYear,
 }: {
   eyebrow: string;
   title: string;
   subtitle: string;
   ctaPrimary: string;
   ctaSecondary: string;
-  establishedYear: number;
 }) {
   const words = title.trim().split(/\s+/);
   const accentFrom = Math.max(words.length - 3, 0);
 
   return (
-    <section className="relative overflow-hidden bg-ink">
-      <div className="surface-grid absolute inset-0 opacity-[0.07]" aria-hidden />
-      <div
-        className="absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(60% 70% at 78% 45%, rgb(201 162 39 / 0.16), transparent 70%)",
-        }}
-        aria-hidden
-      />
+    <section className="relative isolate overflow-hidden bg-[#0b1220]">
+      <div aria-hidden className="absolute inset-0 -z-10">
+        <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_-10%,#17243d_0%,#0b1220_55%,#070c17_100%)]" />
+        <div className="absolute left-1/2 top-[-28%] h-[560px] w-[920px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(201,162,39,0.22),transparent_62%)] blur-[90px] animate-[lp-drift_18s_ease-in-out_infinite]" />
+        <div className="absolute bottom-[-24%] right-[-8%] h-[480px] w-[480px] rounded-full bg-[radial-gradient(circle,rgba(58,108,190,0.22),transparent_65%)] blur-[110px] animate-[lp-drift_24s_ease-in-out_infinite_reverse]" />
+        <div className="surface-grid absolute inset-0 opacity-[0.05]" />
+        <div className="lp-grain absolute inset-0 opacity-[0.045] mix-blend-overlay" />
+      </div>
 
-      <div className="relative mx-auto grid max-w-[1200px] items-center gap-16 px-5 pb-20 pt-16 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:gap-8 lg:px-8 lg:pb-28 lg:pt-24">
-        <div className="animate-fade-up">
-          <p className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-gold-soft">
-            <span className="h-px w-10 bg-gold" aria-hidden />
-            {eyebrow}
-          </p>
+      <div className="relative mx-auto flex min-h-[600px] max-w-[1200px] flex-col items-center justify-center px-5 py-24 text-center sm:px-6 lg:min-h-[740px] lg:px-8 lg:py-28">
+        <p className="inline-flex items-center gap-2.5 rounded-full border border-gold/30 bg-white/[0.03] px-4 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.26em] text-gold-soft backdrop-blur">
+          <span className="size-1.5 rotate-45 bg-gold" aria-hidden />
+          {eyebrow}
+        </p>
 
-          <h1 className="mt-7 max-w-[14ch] font-display text-[48px] font-medium leading-[0.98] tracking-[-0.01em] text-white text-balance sm:text-[64px] lg:text-[76px]">
-            {words.map((word, index) => (
-              <span
-                key={index}
-                className={
-                  index >= accentFrom ? "italic text-gold-soft" : undefined
-                }
-              >
-                {word}
-                {index < words.length - 1 ? " " : ""}
-              </span>
-            ))}
-          </h1>
-
-          <p className="mt-7 max-w-[48ch] text-[16px] leading-relaxed text-slate-400 text-pretty">
-            {subtitle}
-          </p>
-
-          <div className="mt-10 flex flex-col gap-3 sm:flex-row">
-            <Link
-              href="/register"
-              className={buttonStyles({ variant: "primary", size: "lg" })}
+        <h1 className="mt-8 max-w-[16ch] font-display text-[42px] font-medium leading-[1.02] tracking-[-0.02em] text-white text-balance sm:text-[60px] lg:text-[74px]">
+          {words.map((word, index) => (
+            <span
+              key={index}
+              className={index >= accentFrom ? "italic text-gold-soft" : undefined}
             >
-              {ctaPrimary}
-              <ArrowRight className="size-4" aria-hidden />
-            </Link>
-            <Link
-              href="/investment-plans"
-              className={buttonStyles({
-                variant: "secondary",
-                size: "lg",
-                className:
-                  "!border-white/20 !bg-transparent !text-white hover:!bg-white/10",
-              })}
-            >
-              {ctaSecondary}
-            </Link>
-          </div>
+              {word}
+              {index < words.length - 1 ? " " : ""}
+            </span>
+          ))}
+        </h1>
+
+        <p className="mt-7 max-w-[62ch] text-[16px] leading-relaxed text-slate-300 text-pretty sm:text-[17px]">
+          {subtitle}
+        </p>
+
+        <div className="mt-10 flex flex-col items-center gap-3 sm:flex-row">
+          <Link
+            href="/register"
+            className={buttonStyles({
+              variant: "primary",
+              size: "lg",
+              className: "!h-[52px] !rounded-full !px-8 !text-[15px]",
+            })}
+          >
+            {ctaPrimary}
+            <ArrowRight className="size-4" aria-hidden />
+          </Link>
+          <Link
+            href="/investment-plans"
+            className={buttonStyles({
+              variant: "secondary",
+              size: "lg",
+              className:
+                "!h-[52px] !rounded-full !border-white/25 !bg-white/[0.04] !px-8 !text-[15px] !text-white backdrop-blur hover:!bg-white/10",
+            })}
+          >
+            {ctaSecondary}
+          </Link>
         </div>
-
-        <Seal establishedYear={establishedYear} />
       </div>
 
       <div className="relative border-t border-white/10">
@@ -104,48 +104,5 @@ export function Hero({
         </ul>
       </div>
     </section>
-  );
-}
-
-function Seal({ establishedYear }: { establishedYear: number }) {
-  const ring = "PREMIUM CROWN ELITE \u2022 PRIVATE WEALTH HOUSE \u2022 ";
-  return (
-    <div
-      className="relative mx-auto aspect-square w-full max-w-[420px] animate-fade-up [animation-delay:120ms]"
-      role="img"
-      aria-label={`Premium Crown Elite seal, established ${establishedYear}`}
-    >
-      <svg
-        viewBox="0 0 400 400"
-        className="absolute inset-0 size-full animate-[spin_90s_linear_infinite] motion-reduce:animate-none"
-        aria-hidden
-      >
-        <defs>
-          <path id="seal-ring" d="M200 200 m-168 0 a168 168 0 1 1 336 0 a168 168 0 1 1 -336 0" />
-        </defs>
-        <text
-          fill="#E9CD8A"
-          fontSize="15"
-          fontWeight="600"
-          letterSpacing="7.2"
-          fontFamily="var(--font-geist-sans), sans-serif"
-        >
-          <textPath href="#seal-ring">{ring.repeat(1)}</textPath>
-        </text>
-      </svg>
-
-      <div className="absolute inset-[11%] rounded-full border border-gold/50" aria-hidden />
-      <div className="absolute inset-[14%] rounded-full border border-gold/20" aria-hidden />
-
-      <div className="absolute inset-[18%] flex flex-col items-center justify-center rounded-full bg-gradient-to-b from-ink-soft to-ink shadow-[0_0_80px_-10px_rgb(201_162_39/0.35)]">
-        <BrandMark size={96} animated />
-        <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.4em] text-gold-soft">
-          Established
-        </p>
-        <p className="font-display text-[44px] font-medium leading-none text-white tabular">
-          {establishedYear}
-        </p>
-      </div>
-    </div>
   );
 }

@@ -1,1 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 64" width="280" height="64" role="img" aria-label="Premium Crown Elite"><g><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F7E7B0"/><stop offset=".35" stop-color="#E2BE62"/><stop offset=".7" stop-color="#C59B30"/><stop offset="1" stop-color="#8E6A16"/></linearGradient><linearGradient id="e" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2D98E"/><stop offset="1" stop-color="#9C7418"/></linearGradient></defs><path d="M32 2.5 57 10.5v19.2c0 15.2-10.2 26.2-25 31.8C17.200 55.900 7 44.900 7 29.700V10.500Z" fill="#0B1220" stroke="url(#e)" stroke-width="2.4" stroke-linejoin="round"/><path fill="url(#g)" d="M16.500 40.500 14.800 21.800 24.600 30 32 16.500 39.400 30 49.200 21.800 47.500 40.500Z"/><circle cx="14.800" cy="20" r="2.200" fill="url(#g)"/><circle cx="32" cy="14.600" r="2.600" fill="url(#g)"/><circle cx="49.200" cy="20" r="2.200" fill="url(#g)"/><rect x="16" y="42.600" width="32" height="5.400" rx="1.600" fill="url(#g)"/><path d="M32 43.900 34 45.300 32 46.700 30 45.300Z" fill="#0B1220" fill-opacity=".55"/></g><text x="76" y="33" font-family="Georgia,serif" font-size="24" font-weight="600" fill="#0B1220" letter-spacing="1">Premium Crown</text><rect x="76" y="44" width="16" height="1" fill="#C59B30"/><text x="100" y="48" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#9C7418" letter-spacing="4.200">ELITE</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 64" width="340" height="64" role="img" aria-label="Premium Crown Elite">
+  <g fill="none" stroke="#C9A227" stroke-width="2.4" stroke-linecap="butt" stroke-linejoin="miter">
+    <circle cx="32" cy="32" r="26" />
+    <path d="M23 14V50" />
+    <path d="M23 14H32A8.5 8.5 0 0 1 32 31.5" />
+    <path d="M23 31.5H40.5" />
+    <path d="M23 40.75H40.5" />
+    <path d="M23 50H40.5" />
+  </g>
+  <text
+    x="78"
+    y="30"
+    fill="#0B1220"
+    font-family="Cormorant Garamond, Georgia, 'Times New Roman', serif"
+    font-size="24"
+    font-weight="600"
+    letter-spacing="0.2"
+  >Premium Crown</text>
+  <line x1="79" y1="40" x2="95" y2="40" stroke="#C9A227" stroke-width="1.2" />
+  <text
+    x="101"
+    y="44"
+    fill="#9C7418"
+    font-family="Inter, system-ui, -apple-system, sans-serif"
+    font-size="10"
+    font-weight="700"
+    letter-spacing="4.6"
+  >ELITE</text>
+</svg>

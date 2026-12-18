@@ -18,7 +18,7 @@ export function FaqAccordion({
   if (!visible.length) return null;
 
   return (
-    <div className="mx-auto mt-12 max-w-3xl divide-y divide-line overflow-hidden rounded-card border border-line bg-surface shadow-card">
+    <div className="mx-auto mt-12 max-w-3xl divide-y divide-black/[0.07] overflow-hidden rounded-[26px] border border-black/[0.07] bg-white">
       {visible.map((faq, index) => {
         const isOpen = open === index;
         return (
@@ -28,18 +28,27 @@ export function FaqAccordion({
                 type="button"
                 onClick={() => setOpen(isOpen ? null : index)}
                 aria-expanded={isOpen}
-                className="flex w-full items-start justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-surface-2"
+                className="flex w-full items-start justify-between gap-5 px-6 py-5 text-left transition-colors hover:bg-[#faf8f4] sm:px-8"
               >
-                <span className="text-[14px] font-medium leading-snug text-body">
+                <span className="text-[15px] font-medium leading-snug text-ink">
                   {faq.question}
                 </span>
-                <ChevronDown
+                <span
                   className={cn(
-                    "mt-0.5 size-4 shrink-0 text-muted transition-transform duration-200",
-                    isOpen && "rotate-180 text-brand",
+                    "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border transition-colors duration-300",
+                    isOpen
+                      ? "border-gold/40 bg-gold/10 text-gold-deep"
+                      : "border-black/10 text-muted",
                   )}
-                  aria-hidden
-                />
+                >
+                  <ChevronDown
+                    className={cn(
+                      "size-4 transition-transform duration-300",
+                      isOpen && "rotate-180",
+                    )}
+                    aria-hidden
+                  />
+                </span>
               </button>
             </h3>
             <div
@@ -49,7 +58,7 @@ export function FaqAccordion({
               )}
             >
               <div className="overflow-hidden">
-                <p className="px-5 pb-5 text-[13.5px] leading-relaxed text-muted">
+                <p className="px-6 pb-6 text-[14px] leading-relaxed text-muted sm:px-8">
                   {faq.answer}
                 </p>
               </div>
