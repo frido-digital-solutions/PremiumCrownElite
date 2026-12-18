@@ -183,18 +183,6 @@ export async function SiteFooter() {
               Cookie policy
             </Link>
           </div>
-
-          <p className="mt-8 max-w-[92ch] text-[11.5px] leading-relaxed text-slate-500">
-            {identity.name} operates a private wealth management platform. The
-            terms of every investment plan published on this site — including
-            its duration, applicable return, minimum and maximum amount, and
-            risk level — are shown before subscription and form part of the
-            agreement you accept. Investments involve risk and capital is at
-            risk; returns shown describe the terms applicable at the time of
-            subscription and are not a guarantee of future performance. No
-            deposit is credited until it has been reviewed against the evidence
-            supplied. {identity.address ? `Registered address: ${identity.address}.` : ""}
-          </p>
         </div>
 
         <div className="mt-10 flex flex-col gap-3 border-t border-white/10 pt-7 sm:flex-row sm:items-center sm:justify-between">

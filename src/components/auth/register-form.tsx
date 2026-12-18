@@ -111,10 +111,6 @@ export function RegisterForm() {
                 I agree to the{" "}
                 <Link href="/terms-and-conditions" className="font-medium text-brand hover:underline">
                   Terms and Conditions
-                </Link>{" "}
-                and{" "}
-                <Link href="/risk-disclosure" className="font-medium text-brand hover:underline">
-                  Risk Disclosure
                 </Link>
               </>
             }

@@ -8,7 +8,7 @@ import { getPublicPlans } from "@/lib/services/public-content";
 export const metadata: Metadata = {
   title: "Investment Plans",
   description:
-    "Browse available investment plans with published minimums, maximums, duration, applicable return and risk information.",
+    "Browse available investment plans with published minimums, maximums, duration and applicable return.",
   alternates: { canonical: "/investment-plans" },
 };
 
@@ -20,7 +20,7 @@ export default async function InvestmentPlansPage() {
       <PageHero
         eyebrow="Investment plans"
         title="Products with their terms in plain sight."
-        description="Only plans that are approved and currently available are listed. Each one publishes its minimum and maximum amount, duration, applicable return and risk level before you subscribe."
+        description="Only plans that are approved and currently available are listed. Each one publishes its minimum and maximum amount, duration and applicable return before you subscribe."
       />
 
       <Section tone="surface">
@@ -29,7 +29,7 @@ export default async function InvestmentPlansPage() {
             <SectionHeading
               eyebrow="Available now"
               title={`${plans.length} plan${plans.length === 1 ? "" : "s"} open for subscription`}
-              description="Returns are not guaranteed. The rate that applies to your subscription is recorded when the investment is created and does not change during the term."
+              description="The rate that applies to your subscription is recorded when the investment is created and does not change during the term."
             />
             <PlansGrid plans={plans} />
           </>
@@ -55,7 +55,7 @@ export default async function InvestmentPlansPage() {
           />
           <ol className="mt-6 space-y-4">
             {[
-              "Choose the plan whose duration and risk fit your horizon.",
+              "Choose the plan whose duration and return fit your horizon.",
               "Enter the amount you want to commit. We validate it against the plan limits and your available balance.",
               "The amount moves from your available balance into your invested balance and a transaction record is created.",
               "Your investment appears in the dashboard with its own reference, activity history and maturity date.",

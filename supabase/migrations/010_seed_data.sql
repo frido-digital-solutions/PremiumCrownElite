@@ -83,8 +83,8 @@ on conflict (code) do nothing;
 insert into public.services (slug, name, short_name, description, long_description, icon, features, link, display_order)
 values
   ('investment-management','Investment Management','Investments',
-   'Subscribe to clearly defined investment plans with documented duration, return terms and risk disclosure.',
-   'Choose a plan that matches your horizon and appetite. Every plan publishes its minimum and maximum amount, duration, applicable return and risk level before you commit, and your dashboard tracks the full life of each subscription from allocation to settlement.',
+   'Subscribe to clearly defined investment plans with documented duration and return terms.',
+   'Choose a plan that matches your horizon and appetite. Every plan publishes its minimum and maximum amount, duration and applicable return before you commit, and your dashboard tracks the full life of each subscription from allocation to settlement.',
    'TrendingUp', '["Documented plan terms","Progress tracking","Maturity and settlement records","Per-investment activity history"]', '/investment-plans', 1),
   ('gift-card-exchange','Gift Card Exchange','Gift Cards',
    'Convert supported gift cards into available balance through a verified review process.',
@@ -142,7 +142,7 @@ from (values
    100::numeric, 5000::numeric, 30,
    3.50::numeric, 'moderate', 'other',
    'The return shown is the rate applicable to your subscription at the time it is created. It is recorded on the investment and does not change during the term.',
-   'Returns are not guaranteed. Your capital is committed for the full duration and cannot be withdrawn early unless the plan is cancelled by an administrator.',
+   'Your capital is committed for the full duration and cannot be withdrawn early unless the plan is cancelled by an administrator.',
    'Open to all verified account holders.', false, 1),
   ('growth',
    'Growth',
@@ -151,7 +151,7 @@ from (values
    500::numeric, 25000::numeric, 90,
    6.00::numeric, 'moderate', 'etfs',
    'The return shown is the rate applicable to your subscription at the time it is created and is recorded on the investment.',
-   'Returns are not guaranteed. Capital is committed for 90 days. Early cancellation returns principal only.',
+   'Capital is committed for 90 days. Early cancellation returns principal only.',
    'Open to all verified account holders.', false, 2),
   ('premium',
    'Premium',
@@ -160,7 +160,7 @@ from (values
    2500::numeric, 100000::numeric, 180,
    9.00::numeric, 'moderate', 'stocks',
    'Tiers apply to the amount you invest. Your tier and rate are recorded on the investment when it is created.',
-   'Returns are not guaranteed. Capital is committed for 180 days and early cancellation returns principal only.',
+   'Capital is committed for 180 days and early cancellation returns principal only.',
    'Open to all verified account holders.', false, 3),
   ('elite',
    'Elite',
@@ -169,7 +169,7 @@ from (values
    10000::numeric, 500000::numeric, 365,
    13.00::numeric, 'high', 'stocks',
    'The return shown is the rate applicable to your subscription at the time it is created and is recorded on the investment.',
-   'Returns are not guaranteed. Capital is committed for 365 days. This plan carries a high risk rating and may not suit short term needs.',
+   'Capital is committed for 365 days.',
    'Open to all verified account holders.', true, 4),
   ('crypto-growth',
    'Crypto Growth',
@@ -178,7 +178,7 @@ from (values
    500::numeric, 50000::numeric, 60,
    7.50::numeric, 'high', 'cryptocurrency',
    'The return shown is the rate applicable to your subscription at the time it is created and is recorded on the investment.',
-   'Returns are not guaranteed. Digital asset exposure carries significant volatility risk. Capital is committed for 60 days.',
+   'Capital is committed for 60 days.',
    'Open to all verified account holders.', true, 5)
 ) as p(slug, name, description, long_description, min_amount, max_amount, duration_days,
       return_rate, risk_level, category_slug, terms, risk_disclosure, eligibility,
@@ -280,36 +280,13 @@ You are responsible for the security of your login credentials and for all activ
 Instructions you submit are subject to verification. We credit funds only after the relevant instruction has been verified by an authorised administrator or, for cryptocurrency deposits, confirmed on the relevant network.
 
 ## Investment products
-Each investment plan publishes its minimum and maximum amount, duration, applicable return and risk level before you subscribe. The return applicable to your subscription is recorded when the investment is created and does not change during the term.
-
-## Returns
-Returns are not guaranteed. Figures shown on a plan describe the terms applicable at the time of subscription and are not a promise of profit.
+Each investment plan publishes its minimum and maximum amount, duration and applicable return before you subscribe. The return applicable to your subscription is recorded when the investment is created and does not change during the term.
 
 ## Fees
 Fees that apply to a transaction are shown before you confirm it and are recorded in your transaction history.
 
 ## Suspension
 We may suspend an account where we reasonably believe there is fraud, money laundering, a security concern or a breach of these terms.'),
-  ('risk-disclosure','Risk Disclosure',
-   'Investment involves risk. Please read this disclosure carefully.
-
-## Capital at risk
-The value of investments can fall as well as rise. You may get back less than you invest.
-
-## Duration commitment
-Each plan has a fixed duration. Capital is committed for that period and early withdrawal is generally not available. Early cancellation, where it happens, returns principal only.
-
-## Variable returns
-Any return shown is the rate applicable to your subscription at the time it was created. It is not a guarantee of future performance.
-
-## Digital assets
-Cryptocurrency and digital asset exposure carries significant volatility and liquidity risk.
-
-## Gift card exchange
-Gift card values depend on the brand, region and denomination. The approved value reflects our verification of the card, which may differ from the face value.
-
-## Verification
-Funds are credited only after the relevant verification step. Screenshots alone are not proof of a completed payment or a redeemed card.'),
   ('refund-policy','Refund Policy',
    'How refunds are handled on Vertex Capital.
 
@@ -355,7 +332,7 @@ select * from (values
    'Your submission is reviewed by an administrator. The approved value is credited to your available balance and a matching transaction is created. The approved value may differ from the face value of the card.',
    'gift-cards', 2),
   ('How are investment returns calculated?',
-   'Each plan publishes its duration and applicable return. The rate that applies to your subscription is recorded when the investment is created and is shown on your investment details page. Returns are not guaranteed.',
+   'Each plan publishes its duration and applicable return. The rate that applies to your subscription is recorded when the investment is created and is shown on your investment details page.',
    'investments', 3),
   ('Can I withdraw before my investment matures?',
    'Capital is committed for the duration of the plan. Where an investment is cancelled, the principal is returned to your available balance but no return is paid.',

@@ -9,7 +9,6 @@ import { getLegalPage } from "@/lib/services/public-content";
 const SLUGS = [
   "privacy-policy",
   "terms-and-conditions",
-  "risk-disclosure",
   "refund-policy",
   "cookie-policy",
 ] as const;
@@ -56,7 +55,6 @@ export function legalMetadata(slug: LegalSlug): Metadata {
   const titles: Record<LegalSlug, string> = {
     "privacy-policy": "Privacy Policy",
     "terms-and-conditions": "Terms and Conditions",
-    "risk-disclosure": "Risk Disclosure",
     "refund-policy": "Refund Policy",
     "cookie-policy": "Cookie Policy",
   };

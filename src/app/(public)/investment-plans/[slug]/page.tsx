@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Clock, Coins, ShieldAlert, TrendingUp, Users } from "lucide-react";
+import { Clock, Coins, TrendingUp, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PageHero } from "@/components/public/page-hero";
 import { Section } from "@/components/public/section";
@@ -84,17 +84,6 @@ export default async function InvestmentPlanDetailPage({
         <div className="grid gap-8 lg:grid-cols-[1.6fr_1fr]">
           <div>
             <div className="flex flex-wrap items-center gap-3">
-              <Badge
-                tone={
-                  plan.risk_level === "low"
-                    ? "positive"
-                    : plan.risk_level === "high" || plan.risk_level === "speculative"
-                      ? "negative"
-                      : "brand"
-                }
-              >
-                {plan.risk_level} risk
-              </Badge>
               <Badge tone="neutral">
                 {plan.return_type === "tiered" ? "Tiered return" : "Fixed return"}
               </Badge>
@@ -181,19 +170,6 @@ export default async function InvestmentPlanDetailPage({
 
           <aside>
             <div className="sticky top-24 rounded-card border border-line bg-surface p-6 shadow-card">
-              <div className="flex items-start gap-3 rounded-card border border-amber-200 bg-amber-50 p-4">
-                <ShieldAlert className="mt-0.5 size-[18px] shrink-0 text-amber-600" aria-hidden />
-                <div>
-                  <p className="text-[12.5px] font-semibold text-amber-900">
-                    Risk disclosure
-                  </p>
-                  <p className="mt-1 text-[12px] leading-relaxed text-amber-800">
-                    {plan.risk_disclosure ??
-                      "Returns are not guaranteed. Capital is committed for the full duration of the plan and cannot be withdrawn early unless the plan is cancelled by an administrator."}
-                  </p>
-                </div>
-              </div>
-
               <div className="mt-5 space-y-2.5 text-[13px] text-muted">
                 <p className="flex items-center justify-between gap-3">
                   <span>Minimum</span>
@@ -232,7 +208,7 @@ export default async function InvestmentPlanDetailPage({
 
       <CtaBanner
         title="Questions about this plan?"
-        description="Our support team can walk you through the terms, the risk profile and how settlement works before you subscribe."
+        description="Our support team can walk you through the terms and how settlement works before you subscribe."
         primaryLabel="Contact support"
         primaryHref="/contact"
         secondaryLabel="See all plans"

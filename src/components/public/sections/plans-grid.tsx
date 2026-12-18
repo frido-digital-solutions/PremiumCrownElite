@@ -1,15 +1,7 @@
 import Link from "next/link";
-import { ArrowRight, Clock, ShieldAlert, TrendingUp } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowRight, Clock, TrendingUp } from "lucide-react";
 import type { InvestmentPlan } from "@/lib/types";
 import { formatCurrency, formatDuration, formatPercent } from "@/lib/utils";
-
-const RISK_TONES = {
-  low: "positive",
-  moderate: "brand",
-  high: "negative",
-  speculative: "negative",
-} as const;
 
 export function PlansGrid({
   plans,
@@ -51,11 +43,6 @@ export function PlansGrid({
                   <p className="mt-1 text-[12px] text-muted">{category.name}</p>
                 ) : null}
               </div>
-              <Badge tone={RISK_TONES[plan.risk_level] ?? "neutral"}>
-                {plan.risk_level === "moderate"
-                  ? "Moderate risk"
-                  : `${plan.risk_level[0]?.toUpperCase()}${plan.risk_level.slice(1)} risk`}
-              </Badge>
             </div>
 
             <p className="mt-3 flex-1 text-[13.5px] leading-relaxed text-muted">
@@ -94,12 +81,6 @@ export function PlansGrid({
                 </dd>
               </div>
             </dl>
-
-            <p className="mt-3.5 flex items-start gap-2 text-[11.5px] leading-relaxed text-muted">
-              <ShieldAlert className="mt-0.5 size-3.5 shrink-0 text-muted" aria-hidden />
-              {plan.risk_disclosure ??
-                "Returns are not guaranteed and capital is at risk. Capital is committed for the full duration."}
-            </p>
 
             <Link
               href={`/investment-plans/${plan.slug}`}

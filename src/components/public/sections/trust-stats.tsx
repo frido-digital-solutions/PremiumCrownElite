@@ -37,7 +37,7 @@ export function TrustStats({
     {
       value: String(stats.plans),
       label: "Published investment plans",
-      note: "Each with its duration, return and risk stated.",
+      note: "Each with its duration and return stated.",
     },
     {
       value: String(stats.services),

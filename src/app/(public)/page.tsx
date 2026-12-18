@@ -117,7 +117,7 @@ export default async function LandingPage() {
         <SectionHeading
           eyebrow="Investment plans"
           title="Products with the terms written down."
-          description="Each plan publishes its minimum and maximum amount, duration, applicable return and risk level before you subscribe. Only plans that are approved and currently available are listed here."
+          description="Each plan publishes its minimum and maximum amount, duration and applicable return before you subscribe. Only plans that are approved and currently available are listed here."
           highlight="terms"
         />
         <PlansShowcase plans={plans.slice(0, 6)} />

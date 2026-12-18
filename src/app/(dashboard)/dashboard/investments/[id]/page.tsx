@@ -6,7 +6,6 @@ import {
   CalendarClock,
   CircleDollarSign,
   History,
-  ShieldAlert,
   TrendingUp,
 } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -223,7 +222,6 @@ export default async function InvestmentDetailPage({
             <CardContent className="space-y-3.5">
               <dl className="space-y-2.5 text-[12.5px]">
                 {[
-                  { label: "Risk level", value: plan?.risk_level ?? "—" },
                   {
                     label: "Return schedule",
                     value:
@@ -281,25 +279,6 @@ export default async function InvestmentDetailPage({
             </CardContent>
           </Card>
 
-          <Card>
-            <CardContent className="pt-5">
-              <div className="flex gap-3">
-                <ShieldAlert
-                  className="mt-0.5 size-[18px] shrink-0 text-brand-strong"
-                  aria-hidden
-                />
-                <div>
-                  <p className="text-[13px] font-semibold text-body">
-                    Risk disclosure
-                  </p>
-                  <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
-                    {plan?.risk_disclosure ??
-                      "Returns are not guaranteed and capital is at risk. Capital is committed for the full duration of the plan."}
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
         </aside>
       </div>
     </>

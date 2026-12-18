@@ -37,7 +37,7 @@ export default function AuthLayout({
               {
                 icon: <TrendingUp className="size-4" aria-hidden />,
                 title: "Documented investment terms",
-                body: "Duration, applicable return and risk published before you commit.",
+                body: "Duration and applicable return published before you commit.",
               },
               {
                 icon: <Wallet className="size-4" aria-hidden />,

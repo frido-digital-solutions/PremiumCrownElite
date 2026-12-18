@@ -564,7 +564,7 @@ export const EMAIL_TEMPLATES: Record<string, EmailTemplateDefinition> = {
       ],
       cta: { label: "View this investment", url: "{{investment_link}}" },
       footerNote:
-        "Returns are not guaranteed. The applicable rate recorded above applies for the full term of this investment.",
+        "The applicable rate recorded above applies for the full term of this investment.",
     }),
     text: "Investment {{reference}} created: {{amount}} in {{plan_name}} at {{rate}}, maturing {{maturity}}. View it: {{investment_link}}",
   },
@@ -615,7 +615,7 @@ export const EMAIL_TEMPLATES: Record<string, EmailTemplateDefinition> = {
       ],
       cta: { label: "View this investment", url: "{{investment_link}}" },
       footerNote:
-        "Returns are not guaranteed. The amount above reflects the terms recorded on your investment.",
+        "The amount above reflects the terms recorded on your investment.",
     }),
     text: "Investment {{reference}} matured on {{date}}. Principal {{amount}}, return {{return}}. View it: {{investment_link}}",
   },
@@ -634,7 +634,7 @@ export const EMAIL_TEMPLATES: Record<string, EmailTemplateDefinition> = {
         { label: "Settled", value: "{{date}}" },
       ],
       cta: { label: "View my transactions", url: "{{transactions_link}}" },
-      note: "Returns are not guaranteed. The amount above reflects the terms recorded on your investment.",
+      note: "The amount above reflects the terms recorded on your investment.",
     }),
     text: "Investment {{reference}} completed on {{date}}. {{amount}} principal and {{return}} return credited. View your transactions: {{transactions_link}}",
   },

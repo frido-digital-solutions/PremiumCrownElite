@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CheckCircle2, ShieldAlert, TrendingUp } from "lucide-react";
+import { CheckCircle2, TrendingUp } from "lucide-react";
 import { FieldErrorText } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -240,13 +240,8 @@ export function InvestmentDialog({
             </dl>
 
             <p className="flex items-start gap-2 rounded-lg border-l-2 border-brand bg-surface-2 p-3.5 text-[12px] leading-relaxed text-muted">
-              <ShieldAlert
-                className="mt-0.5 size-3.5 shrink-0 text-muted"
-                aria-hidden
-              />
               The amount moves from your available balance into your invested
-              balance and is committed for the full duration. Returns are not
-              guaranteed.
+              balance and is committed for the full duration.
             </p>
           </div>
         ) : (

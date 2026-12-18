@@ -8,7 +8,7 @@ import { Reveal } from "@/components/public/landing/reveal";
  * The published plans.
  *
  * Only plans an administrator has published are shown, with the same terms
- * the product page states — duration, return, minimum, maximum and risk.
+ * the product page states — duration, return, minimum and maximum.
  */
 export function PlansShowcase({ plans }: { plans: InvestmentPlan[] }) {
   if (!plans.length) {
@@ -85,12 +85,7 @@ export function PlansShowcase({ plans }: { plans: InvestmentPlan[] }) {
                 </div>
               </dl>
 
-              <div className="mt-6 flex items-center justify-between gap-4">
-                <p className="text-[11.5px] leading-relaxed text-muted">
-                  {plan.risk_level === "moderate"
-                    ? "Moderate risk"
-                    : `${plan.risk_level.charAt(0).toUpperCase()}${plan.risk_level.slice(1)} risk`}
-                </p>
+              <div className="mt-6 flex items-center justify-end gap-4">
                 <Link
                   href={`/investment-plans/${plan.slug}`}
                   className="inline-flex items-center gap-1.5 rounded-full border border-black/10 px-4 py-2 text-[12.5px] font-medium text-ink transition-colors duration-300 hover:border-gold/50 hover:bg-gold/[0.06] hover:text-gold-deep"

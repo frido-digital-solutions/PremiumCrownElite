@@ -8,7 +8,7 @@ import {
 
 /**
  * Serves the legal pages that administrators maintain from the admin
- * console (privacy policy, terms, risk disclosure, refund and cookie
+ * console (privacy policy, terms, refund and cookie
  * policies). Unknown slugs return a 404.
  */
 

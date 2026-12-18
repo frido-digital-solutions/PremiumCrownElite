@@ -29,8 +29,7 @@ function stepFor(min: number, max: number): number {
  *
  * It runs on the plans the platform has actually published: pick a plan, move
  * the amount and the number of terms, and it applies that plan's own fixed
- * return to each completed term. No assumed rate is used anywhere, and the
- * figure shown is an illustration, not a promise.
+ * return to each completed term. No assumed rate is used anywhere.
  */
 export function GrowthCalculator({ plans }: { plans: CalculatorPlan[] }) {
   const [slug, setSlug] = useState(plans[0]?.slug ?? "");
@@ -194,11 +193,9 @@ export function GrowthCalculator({ plans }: { plans: CalculatorPlan[] }) {
           </Link>
 
           <p className="mt-5 text-[11.5px] leading-relaxed text-slate-500">
-            For illustration only. The rate shown is the published fixed return
-            for the selected plan, applied to each completed term and
-            compounded when a plan is rolled over. Returns are not guaranteed,
-            capital is at risk, and the figure above is not a promise of future
-            performance.
+            The rate shown is the published fixed return for the selected plan,
+            applied to each completed term and compounded when a plan is rolled
+            over.
           </p>
         </div>
       </div>

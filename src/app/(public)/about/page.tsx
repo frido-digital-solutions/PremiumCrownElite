@@ -21,7 +21,7 @@ export default async function AboutPage() {
     {
       icon: Scale,
       title: "Terms before promises",
-      body: "Every product publishes its duration, applicable return, minimum and maximum and risk level before you subscribe. Nothing about a plan is discovered after the fact.",
+      body: "Every product publishes its duration, applicable return, minimum and maximum before you subscribe. Nothing about a plan is discovered after the fact.",
     },
     {
       icon: ShieldCheck,
