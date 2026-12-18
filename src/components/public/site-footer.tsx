@@ -57,10 +57,6 @@ export async function SiteFooter() {
               </span>
             </Link>
 
-            <p className="mt-4 max-w-sm text-[13px] leading-relaxed text-slate-400">
-              {identity.description}
-            </p>
-
             {socials.length ? (
               <div className="mt-6 flex items-center gap-2">
                 {socials.map(([network, url]) => {
