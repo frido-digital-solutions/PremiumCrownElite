@@ -4,9 +4,8 @@ import { Marquee } from "@/components/public/landing/marquee";
 /**
  * The partners band.
  *
- * A continuous row of the organisations the platform works with, drifting
- * right to left. The marks are the organisations' own artwork, shown on a
- * light ground at full colour, because a recoloured logo is not their logo.
+ * A dark strip directly under the hero. Each partner mark sits on its own
+ * white chip, so the logo keeps its true colours on the dark ground.
  */
 export function PartnersMarquee({
   partners,
@@ -16,37 +15,31 @@ export function PartnersMarquee({
   if (!partners.length) return null;
 
   return (
-    <section className="border-y border-black/[0.06] bg-white py-14 lg:py-16">
+    <section className="relative overflow-hidden border-y border-white/[0.06] bg-[#070c17] py-11 lg:py-12">
       <div className="mx-auto max-w-[1200px] px-5 sm:px-6 lg:px-8">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <p className="inline-flex items-center gap-2.5 text-[10.5px] font-semibold uppercase tracking-[0.26em] text-gold-deep">
-            <span className="h-px w-8 bg-gold" aria-hidden />
-            In partnership with
-          </p>
-          <p className="max-w-[46ch] text-[13.5px] leading-relaxed text-muted">
-            The institutions that move money, settle cards and hold the assets
-            this platform works with.
-          </p>
-        </div>
+        <p className="text-center text-[10.5px] font-semibold uppercase tracking-[0.28em] text-slate-400">
+          In partnership with
+        </p>
       </div>
 
-      <Marquee className="mt-9">
+      <Marquee className="lp-marquee-mask mt-7">
         {partners.map((partnership) => {
           const mark = (
-            <span className="flex items-center gap-4 px-8 sm:px-12">
-              {partnership.logo_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={partnership.logo_url}
-                  alt={partnership.name}
-                  className="h-7 w-auto max-w-[150px] object-contain opacity-70 transition-opacity duration-300 hover:opacity-100 sm:h-9"
-                />
-              ) : (
-                <span className="font-display text-[17px] font-semibold uppercase tracking-[0.16em] text-ink/70">
-                  {partnership.name}
-                </span>
-              )}
-              <span className="h-6 w-px bg-black/10" aria-hidden />
+            <span className="flex items-center gap-3 px-3 sm:px-4">
+              <span className="flex h-[54px] items-center justify-center rounded-2xl bg-white px-5 shadow-[0_10px_30px_-18px_rgba(0,0,0,0.8)]">
+                {partnership.logo_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={partnership.logo_url}
+                    alt={partnership.name}
+                    className="h-6 w-auto max-w-[110px] object-contain sm:h-7"
+                  />
+                ) : (
+                  <span className="text-[13px] font-semibold uppercase tracking-[0.14em] text-ink">
+                    {partnership.name}
+                  </span>
+                )}
+              </span>
             </span>
           );
 
@@ -57,6 +50,7 @@ export function PartnersMarquee({
               target="_blank"
               rel="noopener noreferrer"
               className="shrink-0"
+              aria-label={partnership.name}
             >
               {mark}
             </a>

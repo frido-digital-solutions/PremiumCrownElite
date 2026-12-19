@@ -21,56 +21,77 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   Send,
 };
 
+/** 3D product artwork for each service, keyed by service slug. */
+export const SERVICE_IMAGES: Record<string, string> = {
+  "investment-management": "/services/investment-management.jpg",
+  "gift-card-exchange": "/services/gift-card-exchange.jpg",
+  "bank-deposits": "/services/bank-deposits.jpg",
+  "crypto-deposits": "/services/crypto-deposits.jpg",
+  "account-management": "/services/account-management.jpg",
+  withdrawals: "/services/withdrawals.jpg",
+};
+
 /**
  * The service catalogue.
  *
- * Each service is presented the way a product line should be: an illustration
- * that belongs to it, the plain description, the things it actually does, and
- * one way in.
+ * Six large product cards on a warm ground. Each card is a deep navy panel so
+ * the 3D render of that service sits on the same ground and reads as a single
+ * object, the same way a product shot sits on its studio backdrop.
  */
 export function ServicesGrid({ services }: { services: ServiceOffering[] }) {
   if (!services.length) return null;
 
   return (
-    <div className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="mt-14 grid gap-5 md:grid-cols-2 lg:gap-6">
       {services.map((service, index) => {
         const Icon = ICONS[service.icon ?? "Wallet"] ?? Wallet;
         const features = Array.isArray(service.features)
           ? (service.features as string[])
           : [];
+        const image = service.image_url ?? SERVICE_IMAGES[service.slug];
 
         return (
-          <Reveal key={service.id} delay={index * 70}>
+          <Reveal key={service.id} delay={index * 60}>
             <article
               id={service.slug}
-              className="group flex h-full flex-col overflow-hidden rounded-[28px] border border-black/[0.07] bg-white transition-[transform,box-shadow,border-color] duration-500 hover:-translate-y-1.5 hover:border-gold/35 hover:shadow-[0_28px_60px_-30px_rgba(11,18,32,0.45)]"
+              className="group relative flex h-full min-h-[440px] flex-col overflow-hidden rounded-[30px] bg-[#0b1220] text-white transition-[transform,box-shadow] duration-500 hover:-translate-y-1.5 hover:shadow-[0_34px_70px_-34px_rgba(11,18,32,0.75)] md:flex-row"
             >
-              <div className="relative aspect-[16/10] overflow-hidden">
-                <div className="absolute inset-0 transition-transform duration-700 ease-out group-hover:scale-[1.04]">
-                  <ServiceArtwork slug={service.slug} />
-                </div>
-                <span className="absolute left-5 top-5 flex size-11 items-center justify-center rounded-2xl bg-white/95 text-ink shadow-[0_8px_20px_-10px_rgba(11,18,32,0.6)] backdrop-blur">
-                  <Icon className="size-5" aria-hidden />
-                </span>
-              </div>
+              <div
+                aria-hidden
+                className="pointer-events-none absolute -right-24 -top-24 h-[320px] w-[320px] rounded-full bg-[radial-gradient(circle,rgba(201,162,39,0.18),transparent_65%)] blur-2xl transition-opacity duration-500 group-hover:opacity-100 md:opacity-70"
+              />
+              <div
+                aria-hidden
+                className="surface-grid pointer-events-none absolute inset-0 opacity-[0.04]"
+              />
 
-              <div className="flex flex-1 flex-col p-7">
-                <h3 className="font-display text-[25px] font-medium leading-tight text-ink">
+              <div className="relative z-10 flex flex-1 flex-col p-8 sm:p-9">
+                <div className="flex items-center gap-3">
+                  <span className="flex size-11 items-center justify-center rounded-2xl border border-gold/25 bg-gold/[0.08] text-gold-soft">
+                    <Icon className="size-5" aria-hidden />
+                  </span>
+                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-gold-soft">
+                    {service.short_name ?? "Service"}
+                  </span>
+                </div>
+
+                <h3 className="mt-7 max-w-[14ch] font-display text-[30px] font-medium leading-[1.05] tracking-[-0.01em] text-white sm:text-[34px]">
                   {service.name}
                 </h3>
-                <p className="mt-3 flex-1 text-[14px] leading-relaxed text-muted">
+
+                <p className="mt-3.5 max-w-[38ch] text-[14px] leading-relaxed text-slate-300">
                   {service.description}
                 </p>
 
                 {features.length ? (
-                  <ul className="mt-5 space-y-2">
-                    {features.slice(0, 4).map((feature) => (
+                  <ul className="mt-5 flex flex-wrap gap-x-4 gap-y-2">
+                    {features.slice(0, 3).map((feature) => (
                       <li
                         key={feature}
-                        className="flex items-start gap-2.5 text-[13px] leading-snug text-body/80"
+                        className="flex items-center gap-2 text-[12px] text-slate-400"
                       >
                         <span
-                          className="mt-1.5 size-1.5 shrink-0 rotate-45 bg-gold"
+                          className="size-1 rotate-45 bg-gold"
                           aria-hidden
                         />
                         {feature}
@@ -81,14 +102,34 @@ export function ServicesGrid({ services }: { services: ServiceOffering[] }) {
 
                 <Link
                   href={service.link ?? `/services#${service.slug}`}
-                  className="mt-7 inline-flex w-fit items-center gap-2 rounded-full border border-black/10 px-5 py-2.5 text-[13px] font-medium text-ink transition-colors duration-300 hover:border-gold/50 hover:bg-gold/[0.06] hover:text-gold-deep"
+                  className="mt-auto inline-flex w-fit items-center gap-2 pt-8 text-[13.5px] font-medium text-gold-soft transition-colors hover:text-white"
                 >
-                  {service.short_name ? `Explore ${service.short_name.toLowerCase()}` : "Explore"}
-                  <ArrowRight
-                    className="size-3.5 transition-transform duration-300 group-hover:translate-x-0.5"
-                    aria-hidden
-                  />
+                  <span className="inline-flex h-10 items-center gap-2 rounded-full border border-white/20 px-5 transition-colors group-hover:border-gold/50 group-hover:bg-white/[0.06]">
+                    {service.short_name
+                      ? `Explore ${service.short_name.toLowerCase()}`
+                      : "Explore"}
+                    <ArrowRight
+                      className="size-3.5 transition-transform duration-300 group-hover:translate-x-0.5"
+                      aria-hidden
+                    />
+                  </span>
                 </Link>
+              </div>
+
+              <div className="relative min-h-[220px] w-full overflow-hidden md:min-h-0 md:w-[44%]">
+                {image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={image}
+                    alt=""
+                    loading="lazy"
+                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05] md:[mask-image:linear-gradient(to_right,transparent_0%,black_22%)]"
+                  />
+                ) : (
+                  <div className="absolute inset-0">
+                    <ServiceArtwork slug={service.slug} />
+                  </div>
+                )}
               </div>
             </article>
           </Reveal>

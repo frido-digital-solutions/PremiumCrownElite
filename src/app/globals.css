@@ -464,6 +464,43 @@ body {
   border-color: #e7dfd2;
 }
 
+@keyframes lp-kenburns {
+  from {
+    transform: scale(1.08);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.lp-kenburns {
+  animation: lp-kenburns 8s ease-out forwards;
+}
+
+@keyframes lp-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.lp-progress {
+  transform-origin: left center;
+  animation: lp-progress 6.5s linear forwards;
+}
+
+.lp-tilt {
+  transform: perspective(1300px) rotateY(-10deg) rotateX(4deg);
+}
+
+@media (max-width: 640px) {
+  .lp-tilt {
+    transform: perspective(900px) rotateY(-6deg) rotateX(2deg);
+  }
+}
+
 /* ==========================================================================
    Accessibility
    ========================================================================== */

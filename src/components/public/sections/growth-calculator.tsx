@@ -61,102 +61,103 @@ export function GrowthCalculator({ plans }: { plans: CalculatorPlan[] }) {
   }
 
   return (
-    <div className="mt-14 grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
-      <div className="rounded-[28px] border border-black/[0.07] bg-white p-7 sm:p-9">
+    <div className="relative mt-14 overflow-hidden rounded-[36px] bg-[#0b1220] text-white">
+      <div aria-hidden className="absolute inset-0">
+        <div className="absolute -right-24 -top-28 h-[420px] w-[420px] rounded-full bg-[radial-gradient(circle,rgba(201,162,39,0.2),transparent_65%)] blur-[80px]" />
+        <div className="absolute -bottom-32 left-[-8%] h-[360px] w-[360px] rounded-full bg-[radial-gradient(circle,rgba(58,108,190,0.18),transparent_65%)] blur-[90px]" />
+        <div className="surface-grid absolute inset-0 opacity-[0.05]" />
+      </div>
+
+      <div className="relative grid gap-10 p-6 sm:p-9 lg:grid-cols-[1.02fr_0.98fr] lg:gap-12 lg:p-12">
         <div>
-          <label
-            htmlFor="lp-calc-plan"
-            className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-gold-deep"
-          >
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-gold-soft">
             Investment plan
-          </label>
+          </p>
           <select
             id="lp-calc-plan"
+            aria-label="Investment plan"
             value={plan.slug}
             onChange={(event) => selectPlan(event.target.value)}
-            className="mt-3 h-12 w-full rounded-full border border-black/10 bg-[#faf8f4] px-5 text-[14px] font-medium text-ink outline-none transition-colors focus:border-gold/60"
+            className="mt-3 h-12 w-full rounded-full border border-white/15 bg-white/[0.06] px-5 text-[14px] font-medium text-white outline-none transition-colors focus:border-gold/60"
           >
             {plans.map((candidate) => (
-              <option key={candidate.id} value={candidate.slug}>
+              <option
+                key={candidate.id}
+                value={candidate.slug}
+                className="bg-[#0f1728] text-white"
+              >
                 {candidate.name} — {formatPercent(candidate.return_rate, 2)} ·{" "}
                 {formatDuration(candidate.duration_days)}
               </option>
             ))}
           </select>
+
+          <div className="mt-9">
+            <div className="flex items-baseline justify-between gap-4">
+              <label
+                htmlFor="lp-calc-amount"
+                className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-gold-soft"
+              >
+                Amount invested
+              </label>
+              <span className="font-display text-[28px] font-medium leading-none text-white tabular">
+                {formatCurrency(amount, "USD", { decimals: 0 })}
+              </span>
+            </div>
+            <input
+              id="lp-calc-amount"
+              type="range"
+              min={min}
+              max={max}
+              step={step}
+              value={amount}
+              onChange={(event) => setAmount(Number(event.target.value))}
+              className="mt-5 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/15 accent-gold"
+            />
+            <div className="mt-2 flex justify-between text-[11.5px] text-slate-400 tabular">
+              <span>{formatCurrency(min, "USD", { decimals: 0 })}</span>
+              <span>{formatCurrency(max, "USD", { decimals: 0 })}</span>
+            </div>
+          </div>
+
+          <div className="mt-9">
+            <div className="flex items-baseline justify-between gap-4">
+              <label
+                htmlFor="lp-calc-terms"
+                className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-gold-soft"
+              >
+                Number of terms
+              </label>
+              <span className="font-display text-[28px] font-medium leading-none text-white tabular">
+                {terms}
+              </span>
+            </div>
+            <input
+              id="lp-calc-terms"
+              type="range"
+              min={1}
+              max={12}
+              step={1}
+              value={terms}
+              onChange={(event) => setTerms(Number(event.target.value))}
+              className="mt-5 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/15 accent-gold"
+            />
+            <div className="mt-2 flex justify-between text-[11.5px] text-slate-400 tabular">
+              <span>1</span>
+              <span>12</span>
+            </div>
+            <p className="mt-3 text-[12px] leading-relaxed text-slate-400">
+              Each term runs for {formatDuration(plan.duration_days).toLowerCase()}. A
+              further term is added when the plan matures and you roll it over.
+            </p>
+          </div>
         </div>
 
-        <div className="mt-9">
-          <div className="flex items-baseline justify-between gap-4">
-            <label
-              htmlFor="lp-calc-amount"
-              className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-gold-deep"
-            >
-              Amount invested
-            </label>
-            <span className="font-display text-[26px] font-medium leading-none text-ink tabular">
-              {formatCurrency(amount, "USD", { decimals: 0 })}
-            </span>
-          </div>
-          <input
-            id="lp-calc-amount"
-            type="range"
-            min={min}
-            max={max}
-            step={step}
-            value={amount}
-            onChange={(event) => setAmount(Number(event.target.value))}
-            className="mt-5 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-black/10 accent-gold"
-          />
-          <div className="mt-2 flex justify-between text-[11.5px] text-muted tabular">
-            <span>{formatCurrency(min, "USD", { decimals: 0 })}</span>
-            <span>{formatCurrency(max, "USD", { decimals: 0 })}</span>
-          </div>
-        </div>
-
-        <div className="mt-9">
-          <div className="flex items-baseline justify-between gap-4">
-            <label
-              htmlFor="lp-calc-terms"
-              className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-gold-deep"
-            >
-              Number of terms
-            </label>
-            <span className="font-display text-[26px] font-medium leading-none text-ink tabular">
-              {terms}
-            </span>
-          </div>
-          <input
-            id="lp-calc-terms"
-            type="range"
-            min={1}
-            max={12}
-            step={1}
-            value={terms}
-            onChange={(event) => setTerms(Number(event.target.value))}
-            className="mt-5 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-black/10 accent-gold"
-          />
-          <div className="mt-2 flex justify-between text-[11.5px] text-muted tabular">
-            <span>1</span>
-            <span>12</span>
-          </div>
-          <p className="mt-3 text-[12px] leading-relaxed text-muted">
-            Each term runs for {formatDuration(plan.duration_days).toLowerCase()}. A
-            further term is added when the plan matures and you roll it over.
-          </p>
-        </div>
-      </div>
-
-      <div className="relative overflow-hidden rounded-[28px] bg-[#0b1220] p-7 text-white sm:p-9">
-        <div aria-hidden className="absolute inset-0">
-          <div className="absolute -right-20 -top-24 h-[340px] w-[340px] rounded-full bg-[radial-gradient(circle,rgba(201,162,39,0.2),transparent_65%)] blur-[70px]" />
-          <div className="surface-grid absolute inset-0 opacity-[0.05]" />
-        </div>
-
-        <div className="relative">
+        <div className="flex flex-col rounded-[26px] border border-white/10 bg-white/[0.045] p-6 backdrop-blur-sm sm:p-8">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-gold-soft">
             Projected balance
           </p>
-          <p className="mt-4 font-display text-[44px] font-medium leading-none tracking-[-0.02em] text-white tabular sm:text-[54px]">
+          <p className="mt-4 font-display text-[46px] font-medium leading-none tracking-[-0.02em] text-white tabular sm:text-[56px]">
             {formatCurrency(balance, "USD", { decimals: 0 })}
           </p>
           <p className="mt-3 text-[13px] text-slate-400">
@@ -164,7 +165,7 @@ export function GrowthCalculator({ plans }: { plans: CalculatorPlan[] }) {
             {formatDuration(totalDays).toLowerCase()}
           </p>
 
-          <dl className="mt-8 space-y-px overflow-hidden rounded-2xl bg-white/10">
+          <dl className="mt-7 space-y-px overflow-hidden rounded-2xl bg-white/10">
             {[
               { label: "Invested", value: formatCurrency(amount, "USD", { decimals: 0 }) },
               { label: "Plan", value: `${plan.name} · ${plan.category}` },
@@ -186,13 +187,13 @@ export function GrowthCalculator({ plans }: { plans: CalculatorPlan[] }) {
 
           <Link
             href={`/investment-plans/${plan.slug}`}
-            className="mt-8 inline-flex h-[50px] w-full items-center justify-center gap-2 rounded-full bg-gold text-[15px] font-medium text-ink transition-colors hover:bg-gold-soft"
+            className="mt-7 inline-flex h-[50px] w-full items-center justify-center gap-2 rounded-full bg-gold text-[15px] font-medium text-ink transition-colors hover:bg-gold-soft"
           >
             See the {plan.name} terms
             <ArrowRight className="size-4" aria-hidden />
           </Link>
 
-          <p className="mt-5 text-[11.5px] leading-relaxed text-slate-500">
+          <p className="mt-4 text-[11.5px] leading-relaxed text-slate-500">
             The rate shown is the published fixed return for the selected plan,
             applied to each completed term and compounded when a plan is rolled
             over.

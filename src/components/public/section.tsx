@@ -19,7 +19,7 @@ export function Section({
 }) {
   const tones = {
     surface: "bg-white",
-    canvas: "bg-[#f7f3ec]",
+    canvas: "bg-[#f4ede4]",
     ink: "bg-[#0b1220] text-white",
   } as const;
 

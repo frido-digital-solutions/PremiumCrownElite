@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { buttonStyles } from "@/components/ui/button-styles";
 import { Section, SectionHeading } from "@/components/public/section";
-import { Hero } from "@/components/public/sections/hero";
+import { Hero, type HeroSlide } from "@/components/public/sections/hero";
 import { PartnersMarquee } from "@/components/public/sections/partners-marquee";
 import { TrustStats } from "@/components/public/sections/trust-stats";
-import { ServicesGrid } from "@/components/public/sections/services-grid";
+import {
+  ServicesGrid,
+  SERVICE_IMAGES,
+} from "@/components/public/sections/services-grid";
 import { SecurityBand } from "@/components/public/sections/security-band";
 import { PlansShowcase } from "@/components/public/sections/plans-showcase";
 import { GrowthCalculator } from "@/components/public/sections/growth-calculator";
@@ -68,6 +70,15 @@ export default async function LandingPage() {
     getPublicSetting<string>("company_mission", ""),
   ]);
 
+  const heroSlides: HeroSlide[] = services
+    .map((service) => ({
+      name: service.name,
+      description: service.description,
+      image: service.image_url ?? SERVICE_IMAGES[service.slug] ?? "",
+      href: service.link ?? `/services#${service.slug}`,
+    }))
+    .filter((slide) => Boolean(slide.image));
+
   const calculatorPlans = plans.map((plan) => ({
     id: plan.id,
     slug: plan.slug,
@@ -87,6 +98,7 @@ export default async function LandingPage() {
         subtitle={heroSubtitle}
         ctaPrimary={heroCtaPrimary}
         ctaSecondary={heroCtaSecondary}
+        slides={heroSlides}
       />
 
       <PartnersMarquee
@@ -100,7 +112,7 @@ export default async function LandingPage() {
       />
 
       {/* Services */}
-      <Section tone="surface">
+      <Section tone="canvas">
         <SectionHeading
           eyebrow="Our services"
           title="Everything you need to move and manage money."
@@ -110,10 +122,8 @@ export default async function LandingPage() {
         <ServicesGrid services={services} />
       </Section>
 
-      <SecurityBand />
-
-      {/* Investment plans */}
-      <Section tone="canvas">
+      {/* Plans */}
+      <Section tone="canvas" className="pt-4 sm:pt-5 lg:pt-6">
         <SectionHeading
           eyebrow="Investment plans"
           title="Products with the terms written down."
@@ -125,11 +135,7 @@ export default async function LandingPage() {
           <div className="mt-10 text-center">
             <Link
               href="/investment-plans"
-              className={buttonStyles({
-                variant: "secondary",
-                size: "lg",
-                className: "!h-[50px] !rounded-full !px-7",
-              })}
+              className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white px-7 py-3.5 text-[13.5px] font-medium text-ink transition-colors hover:border-gold/50 hover:text-gold-deep"
             >
               View all investment plans
               <ArrowRight className="size-4" aria-hidden />
@@ -138,8 +144,29 @@ export default async function LandingPage() {
         ) : null}
       </Section>
 
+      <SecurityBand />
+
+      {/* How it works */}
+      <Section tone="canvas" className="pt-0 sm:pt-0 lg:pt-0">
+        <SectionHeading
+          eyebrow="How it works"
+          title="From sign-up to settlement, in four clear steps."
+          description="The same journey every time, whether you are funding the account, exchanging a gift card or opening an investment."
+        />
+        <HowItWorks />
+        <div className="mt-12 text-center">
+          <Link
+            href="/how-it-works"
+            className="inline-flex items-center gap-2 text-[13.5px] font-medium text-gold-deep transition-colors hover:text-gold"
+          >
+            See the full seven-step journey
+            <ArrowRight className="size-4" aria-hidden />
+          </Link>
+        </div>
+      </Section>
+
       {/* Calculator */}
-      <Section tone="surface">
+      <Section tone="canvas" className="pt-4 sm:pt-5 lg:pt-6">
         <SectionHeading
           eyebrow="Projection"
           title="See what a published plan would do with your money."
@@ -154,16 +181,6 @@ export default async function LandingPage() {
             check back soon.
           </p>
         )}
-      </Section>
-
-      {/* How it works */}
-      <Section tone="canvas">
-        <SectionHeading
-          eyebrow="How it works"
-          title="From sign-up to settlement, in seven steps."
-          description="The same journey every time, whether you are funding the account, exchanging a gift card or taking out an investment."
-        />
-        <HowItWorks />
       </Section>
 
       {/* FAQ */}

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ArrowRight, MessageCircle } from "lucide-react";
-import { BrandMark } from "@/components/brand/brand-mark";
 import { buttonStyles } from "@/components/ui/button-styles";
 
 export function CtaBanner({
@@ -19,33 +18,52 @@ export function CtaBanner({
   secondaryHref?: string;
 }) {
   return (
-    <section className="relative overflow-hidden bg-[#f7f3ec] py-24 sm:py-28 lg:py-36">
-      <div aria-hidden className="absolute inset-0">
-        <div className="absolute left-1/2 top-1/2 h-[620px] w-[980px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(201,162,39,0.16),transparent_62%)] blur-[90px]" />
+    <section className="relative isolate overflow-hidden bg-[#f4ede4] pb-0 pt-24 sm:pt-28 lg:pt-32">
+      <div aria-hidden className="absolute inset-0 -z-10">
+        <div className="absolute left-1/2 top-[-10%] h-[620px] w-[980px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(201,162,39,0.2),transparent_62%)] blur-[90px]" />
+        <div className="surface-grid absolute inset-0 opacity-[0.35]" />
+        <svg
+          viewBox="0 0 1440 520"
+          preserveAspectRatio="none"
+          className="absolute inset-x-0 bottom-0 h-[420px] w-full text-gold/25"
+          fill="none"
+        >
+          <path
+            d="M-40 380C220 250 460 460 740 360C1010 264 1180 140 1500 220"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M-40 420C240 300 480 500 760 400C1030 304 1200 190 1500 270"
+            stroke="currentColor"
+            strokeWidth="1"
+          />
+        </svg>
       </div>
 
-      <div className="relative mx-auto grid max-w-[1200px] items-center gap-14 px-5 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:gap-20 lg:px-8">
-        <div>
-          <p className="inline-flex items-center gap-2.5 rounded-full border border-gold/35 bg-white/60 px-4 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.24em] text-gold-deep">
+      <div className="relative mx-auto max-w-[1200px] px-5 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-[760px] text-center">
+          <p className="inline-flex items-center gap-2.5 rounded-full border border-gold/35 bg-white/60 px-4 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.24em] text-gold-deep backdrop-blur">
             <span className="size-1.5 rotate-45 bg-gold" aria-hidden />
             Start today
           </p>
 
-          <h2 className="mt-7 max-w-[18ch] font-display text-[36px] font-medium leading-[1.05] tracking-[-0.015em] text-ink text-balance sm:text-[48px] lg:text-[58px]">
+          <h2 className="mt-6 font-display text-[38px] font-medium leading-[1.02] tracking-[-0.015em] text-ink text-balance sm:text-[54px] lg:text-[64px]">
             {title}
           </h2>
 
-          <p className="mt-6 max-w-[52ch] text-[15.5px] leading-relaxed text-muted">
+          <p className="mx-auto mt-5 max-w-[56ch] text-[15.5px] leading-relaxed text-muted">
             {description}
           </p>
 
-          <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
               href={primaryHref}
               className={buttonStyles({
                 variant: "primary",
                 size: "lg",
-                className: "!h-[52px] !rounded-full !px-8 !text-[15px]",
+                className:
+                  "!h-[52px] !rounded-full !bg-ink !px-8 !text-[15px] !text-white hover:!bg-[#16233a]",
               })}
             >
               {primaryLabel}
@@ -66,40 +84,28 @@ export function CtaBanner({
           </div>
         </div>
 
-        {/* The house mark, drawn large — no invented figures on this panel. */}
-        <div className="relative mx-auto aspect-square w-full max-w-[420px]">
-          <svg viewBox="0 0 400 400" className="size-full" aria-hidden>
-            <defs>
-              <radialGradient id="lp-cta-glow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#c9a227" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="#c9a227" stopOpacity="0" />
-              </radialGradient>
-            </defs>
-            <circle cx="200" cy="200" r="185" fill="url(#lp-cta-glow)" />
-            <g fill="none" stroke="#c9a227" strokeOpacity="0.35" strokeWidth="1.5">
-              <circle cx="200" cy="200" r="168" />
-              <circle cx="200" cy="200" r="140" strokeDasharray="2 9" />
-            </g>
-            <g
-              fill="none"
-              stroke="#c9a227"
-              strokeWidth="3"
-              strokeLinecap="butt"
-              transform="translate(68 68) scale(4.12)"
-            >
-              <circle cx="32" cy="32" r="26" />
-              <path d="M23 14V50" />
-              <path d="M23 14H32A8.5 8.5 0 0 1 32 31.5" />
-              <path d="M23 31.5H40.5" />
-              <path d="M23 40.75H40.5" />
-              <path d="M23 50H40.5" />
-            </g>
-          </svg>
-
-          <div className="absolute inset-x-0 bottom-2 flex justify-center">
-            <span className="rounded-full border border-gold/30 bg-white/80 px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-gold-deep backdrop-blur">
-              Premium Crown Elite
-            </span>
+        {/* Tilted product frame rising from the bottom edge. */}
+        <div className="relative mx-auto mt-16 max-w-[900px] [perspective:1500px]">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-16 top-10 h-64 rounded-full bg-[radial-gradient(closest-side,rgba(201,162,39,0.35),transparent)] blur-3xl"
+          />
+          <div className="lp-tilt relative overflow-hidden rounded-[28px] border border-white/10 bg-[#0b1220] shadow-[0_50px_100px_-40px_rgba(11,18,32,0.75)] sm:rounded-[36px]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/services/account-management.jpg"
+              alt="Account management dashboard preview"
+              loading="lazy"
+              className="aspect-[16/8] w-full object-cover"
+            />
+            <div
+              aria-hidden
+              className="absolute inset-0 bg-[linear-gradient(180deg,transparent_35%,rgba(244,237,228,0.15)_65%,#f4ede4_100%)]"
+            />
+            <div className="absolute left-5 top-5 hidden items-center gap-2.5 rounded-full border border-white/15 bg-[#0b1220]/70 px-4 py-2 text-[11px] font-medium text-white backdrop-blur sm:flex">
+              <span className="size-1.5 rotate-45 bg-gold" aria-hidden />
+              One balance. One ledger.
+            </div>
           </div>
         </div>
       </div>
