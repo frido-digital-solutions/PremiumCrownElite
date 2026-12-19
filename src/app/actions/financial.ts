@@ -10,6 +10,7 @@ import {
   cryptoTxHashSchema,
   giftCardSchema,
   investmentSchema,
+  marketInvestmentSchema,
   parseWith,
   withdrawalSchema,
 } from "@/lib/validation/schemas";
@@ -679,7 +680,118 @@ export async function createInvestmentAction(
 }
 
 /* -------------------------------------------------------------------------- */
-/* Withdrawal                                                                  */
+/* Market asset investment (stocks, ETFs, crypto, forex, commodities, …)     */
+/* -------------------------------------------------------------------------- */
+
+export async function createMarketInvestmentAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await currentUser();
+
+    const parsed = parseWith(marketInvestmentSchema, {
+      assetId: formData.get("assetId"),
+      amount: formData.get("amount"),
+    });
+
+    if (!parsed.success) {
+      return actionFail("Please correct the highlighted fields.", parsed.errors);
+    }
+
+    const { assetId, amount } = parsed.data;
+    const supabase = createAdminClient();
+
+    const pin = await requireTransactionPin(
+      user.id,
+      String(formData.get("pin") ?? ""),
+    );
+    if (!pin.ok) {
+      return actionFail(pin.error ?? "That transaction PIN is not correct.");
+    }
+
+    const { data: asset } = await supabase
+      .from("market_assets")
+      .select("*")
+      .eq("id", assetId)
+      .eq("is_active", true)
+      .eq("is_public", true)
+      .maybeSingle();
+
+    if (!asset) {
+      return actionFail("That market asset is not currently available.");
+    }
+
+    const value = Number(amount);
+
+    if (value < Number(asset.min_amount)) {
+      return actionFail(
+        `The minimum investment for ${asset.name} is ${asset.min_amount}.`,
+        { amount: [`Minimum investment is ${asset.min_amount}`] },
+      );
+    }
+    if (asset.max_amount && value > Number(asset.max_amount)) {
+      return actionFail(
+        `The maximum investment for ${asset.name} is ${asset.max_amount}.`,
+        { amount: [`Maximum investment is ${asset.max_amount}`] },
+      );
+    }
+
+    const { data: investmentId, error } = await supabase.rpc(
+      "fn_create_market_investment",
+      {
+        p_user_id: user.id,
+        p_asset_id: assetId,
+        p_amount: value,
+      },
+    );
+
+    if (error) {
+      const message = error.message.replace(/^.*:\s*/, "");
+      return actionFail(
+        message.includes("Insufficient")
+          ? "Your available balance is not enough for this investment."
+          : message || "The investment could not be created.",
+      );
+    }
+
+    const { data: investment } = await supabase
+      .from("investments")
+      .select("reference, expected_maturity_date, expected_return_amount, return_rate_applied")
+      .eq("id", investmentId)
+      .maybeSingle();
+
+    const firstName = await displayName(user.id, user.email ?? "");
+
+    await sendTemplatedEmail({
+      key: "investment_created",
+      to: user.email ?? "",
+      userId: user.id,
+      vars: {
+        reference: investment?.reference ?? "",
+        amount: value.toLocaleString("en-US"),
+        currency: "USD",
+        plan_name: asset.name,
+        rate: `${investment?.return_rate_applied ?? asset.min_return_rate}%`,
+        maturity: investment
+          ? new Date(investment.expected_maturity_date).toLocaleDateString("en-US")
+          : "",
+        investment_link: await appUrl(`/dashboard/investments/${investmentId}`),
+        first_name: firstName,
+      },
+    });
+
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/investments");
+
+    return actionOk(
+      `Your investment of ${value.toLocaleString("en-US")} in ${asset.name} has been created.`,
+    );
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Withdrawal                                                                 */
 /* -------------------------------------------------------------------------- */
 
 export async function submitWithdrawalAction(

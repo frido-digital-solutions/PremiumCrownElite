@@ -9,59 +9,62 @@ const SHOWCASE = [
   "/services/crypto-deposits.jpg",
 ];
 
-function compactMoney(value: number): string {
-  if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 1_000) return `$${(value / 1_000).toFixed(1)}K`;
-  return `$${Math.round(value).toLocaleString("en-US")}`;
+export const DEFAULT_STAT_DEPOSITED = "$593.88M";
+export const DEFAULT_STAT_INVESTORS = "27.3M";
+
+function CircledStat({ value, label }: { value: string; label: string }) {
+  return (
+    <div className="flex flex-col items-center">
+      <div className="relative inline-flex items-center justify-center px-10 py-4 sm:px-14">
+        <svg
+          viewBox="0 0 320 160"
+          fill="none"
+          preserveAspectRatio="none"
+          aria-hidden
+          className="pointer-events-none absolute inset-0 h-full w-full text-gold"
+        >
+          <path
+            d="M300 82C303 34 240 12 158 11C72 10 10 34 9 80C8 126 70 148 162 149C250 150 306 128 303 86C302 64 286 48 262 38"
+            stroke="currentColor"
+            strokeWidth="4"
+            strokeLinecap="round"
+          />
+        </svg>
+        <p className="relative font-display text-[54px] font-medium leading-none tracking-[-0.02em] text-ink tabular sm:text-[76px]">
+          {value}
+        </p>
+      </div>
+      <p className="mt-3 text-center text-[12px] font-medium uppercase tracking-[0.18em] text-muted">
+        {label}
+      </p>
+    </div>
+  );
 }
 
 /**
  * The figures band.
- *
- * Every number here is read from the platform itself — accounts, published
- * plans, services on the account and the volume actually deposited and
- * credited. Nothing is projected and nothing is borrowed.
  */
 export function TrustStats({
-  stats,
   about,
   mission,
+  deposited,
+  investors,
 }: {
-  stats: {
-    deposited: number;
-    plans: number;
-    services: number;
-    accounts: number;
-  };
   about?: string;
   mission?: string;
+  deposited?: string;
+  investors?: string;
 }) {
-  const fullMoney = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  }).format(stats.deposited);
-
-  const primary = `${compactMoney(stats.deposited)}+`;
-
-  const figures = [
+  const headlineStats = [
     {
-      value: String(stats.plans),
-      label: "Published investment plans",
-      note: "Each with its duration and return stated.",
+      value: deposited?.trim() || DEFAULT_STAT_DEPOSITED,
+      label: "Deposited and credited to date",
     },
     {
-      value: String(stats.services),
-      label: "Services on one account",
-      note: "Deposits, exchanges, investments and withdrawals.",
-    },
-    {
-      value: String(stats.accounts),
-      label: "Accounts opened on the platform",
-      note: "Every one with a full activity history.",
+      value: investors?.trim() || DEFAULT_STAT_INVESTORS,
+      label: "Investors served worldwide",
     },
   ];
-
   return (
     <section className="relative overflow-hidden bg-[#f4ede4] py-20 sm:py-24 lg:py-28">
       <div className="mx-auto max-w-[1200px] px-5 sm:px-6 lg:px-8">
@@ -71,40 +74,25 @@ export function TrustStats({
             The house in numbers
           </p>
 
-          <div className="relative mt-7 inline-flex items-center justify-center px-10 py-4 sm:px-14">
-            <svg
-              viewBox="0 0 320 160"
-              fill="none"
-              preserveAspectRatio="none"
-              aria-hidden
-              className="pointer-events-none absolute inset-0 h-full w-full text-gold"
-            >
-              <path
-                d="M300 82C303 34 240 12 158 11C72 10 10 34 9 80C8 126 70 148 162 149C250 150 306 128 303 86C302 64 286 48 262 38"
-                stroke="currentColor"
-                strokeWidth="4"
-                strokeLinecap="round"
+          <div className="mt-7 flex flex-col items-center gap-8 sm:flex-row sm:items-start sm:justify-center sm:gap-4 lg:gap-16">
+            {headlineStats.map((stat) => (
+              <CircledStat
+                key={stat.label}
+                value={stat.value}
+                label={stat.label}
               />
-            </svg>
-            <p className="relative font-display text-[54px] font-medium leading-none tracking-[-0.02em] text-ink tabular sm:text-[76px]">
-              {primary}
-            </p>
+            ))}
           </div>
 
-          <p className="mt-3 text-[12px] font-medium uppercase tracking-[0.18em] text-muted">
-            Deposited and credited to date
-          </p>
-
-          <h2 className="mt-6 max-w-[22ch] font-display text-[34px] font-medium leading-[1.05] tracking-[-0.015em] text-ink text-balance sm:text-[46px] lg:text-[54px]">
+          <h2 className="mt-8 max-w-[22ch] font-display text-[34px] font-medium leading-[1.05] tracking-[-0.015em] text-ink text-balance sm:text-[46px] lg:text-[54px]">
             Clients trust us to move their{" "}
             <span className="italic text-gold-deep">capital.</span>
           </h2>
 
           <p className="mt-5 max-w-[62ch] text-[15.5px] leading-relaxed text-muted">
-            {fullMoney} in completed deposits has been verified into client
-            accounts. Every deposit is checked against its evidence before a
-            single unit of balance moves. These figures are read straight from
-            the platform ledger.
+            Every deposit is checked against its evidence before it is credited.
+            Every withdrawal is confirmed by PIN. Every movement stays on your
+            account record.
           </p>
 
           <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row">
@@ -126,27 +114,6 @@ export function TrustStats({
             >
               About the house
             </Link>
-          </div>
-        </Reveal>
-
-        <Reveal delay={100}>
-          <div className="mx-auto mt-12 grid max-w-[980px] gap-4 sm:grid-cols-3">
-            {figures.map((figure) => (
-              <div
-                key={figure.label}
-                className="rounded-[24px] border border-black/[0.06] bg-white/70 p-6 text-center backdrop-blur-sm"
-              >
-                <p className="font-display text-[40px] font-medium leading-none tracking-[-0.02em] text-ink tabular">
-                  {figure.value}
-                </p>
-                <p className="mt-3 text-[13px] font-medium leading-snug text-body">
-                  {figure.label}
-                </p>
-                <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
-                  {figure.note}
-                </p>
-              </div>
-            ))}
           </div>
         </Reveal>
 

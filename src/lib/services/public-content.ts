@@ -8,6 +8,7 @@ import type {
   GiftCardBrand,
   InvestmentPlan,
   LegalPage,
+  MarketAsset,
   Partnership,
   ServiceOffering,
   Testimonial,
@@ -39,6 +40,17 @@ export const getPublicPlans = cache(async (): Promise<InvestmentPlan[]> => {
     .eq("status", "active")
     .order("display_order", { ascending: true });
   return (data ?? []) as InvestmentPlan[];
+});
+
+export const getMarketAssets = cache(async (): Promise<MarketAsset[]> => {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("market_assets")
+    .select("*")
+    .eq("is_public", true)
+    .eq("is_active", true)
+    .order("display_order", { ascending: true });
+  return (data ?? []) as MarketAsset[];
 });
 
 export const getGiftCardBrands = cache(async (): Promise<GiftCardBrand[]> => {

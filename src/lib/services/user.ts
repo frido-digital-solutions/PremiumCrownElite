@@ -103,7 +103,9 @@ export const getInvestments = cache(async (userId: string) => {
   const supabase = await createClient();
   const { data } = await supabase
     .from("investments")
-    .select("*, plan:investment_plans(id, name, slug, risk_level, duration_days)")
+    .select(
+      "*, plan:investment_plans(id, name, slug, risk_level, duration_days), asset:market_assets(id, slug, symbol, name, category, logo_url, accent_color, base_price, price_decimals, min_return_rate, max_return_rate, duration_days, risk_level)",
+    )
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
   return (data ?? []) as Investment[];
@@ -114,7 +116,7 @@ export const getInvestment = cache(async (userId: string, id: string) => {
   const { data } = await supabase
     .from("investments")
     .select(
-      "*, plan:investment_plans(*), records:investment_records(*)",
+      "*, plan:investment_plans(*), asset:market_assets(*), records:investment_records(*)",
     )
     .eq("user_id", userId)
     .eq("id", id)

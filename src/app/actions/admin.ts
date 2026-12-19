@@ -1072,6 +1072,7 @@ const WRITABLE_TABLES = [
   "legal_pages",
   "announcements",
   "investment_plans",
+  "market_assets",
   "gift_card_brands",
   "withdrawal_methods",
   "deposit_methods",

@@ -233,6 +233,11 @@ export const investmentSchema = z.object({
   amount: amountSchema,
 });
 
+export const marketInvestmentSchema = z.object({
+  assetId: uuidSchema,
+  amount: amountSchema,
+});
+
 export const withdrawalSchema = z.object({
   withdrawalMethodId: uuidSchema,
   amount: amountSchema,

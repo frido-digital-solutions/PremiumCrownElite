@@ -28,7 +28,7 @@ export default async function AdminInvestmentsPage({
   let query = supabase
     .from("investments")
     .select(
-      "*, plan:investment_plans(name, duration_days), profiles!inner(email, first_name)",
+      "*, plan:investment_plans(name, duration_days), asset:market_assets(name, symbol), profiles!inner(email, first_name)",
       { count: "exact" },
     )
     .order("created_at", { ascending: false })
@@ -111,6 +111,10 @@ export default async function AdminInvestmentsPage({
                       email?: string;
                     };
                     const plan = row.plan as unknown as { name?: string };
+                    const asset = row.asset as unknown as { name?: string; symbol?: string } | null;
+                    const productName = asset?.name
+                      ? `${asset.name}${asset.symbol ? ` (${asset.symbol})` : ""}`
+                      : plan?.name;
                     return (
                       <tr
                         key={row.id}
@@ -123,7 +127,7 @@ export default async function AdminInvestmentsPage({
                           {profile?.email ?? "—"}
                         </td>
                         <td className="px-4 py-3 text-[12.5px] text-muted">
-                          {plan?.name ?? "—"}
+                          {productName ?? "—"}
                         </td>
                         <td className="px-4 py-3 text-right text-[12.5px] font-semibold text-body tabular">
                           {formatCurrency(row.amount)}

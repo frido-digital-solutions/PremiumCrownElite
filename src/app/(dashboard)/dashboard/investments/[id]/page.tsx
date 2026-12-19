@@ -14,7 +14,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/skeleton";
 import { getSessionProfile } from "@/lib/supabase/server";
 import { getInvestment } from "@/lib/services/user";
-import type { InvestmentRecord } from "@/lib/types";
+import { PositionLiveCard } from "@/components/dashboard/live-markets";
+import type { Investment, InvestmentRecord, MarketAsset } from "@/lib/types";
 import {
   daysBetween,
   formatCurrency,
@@ -54,6 +55,7 @@ export default async function InvestmentDetailPage({
       }
     | null;
 
+  const asset = ((investment as Investment).asset ?? null) as MarketAsset | null;
   const records = (investment.records ?? []) as InvestmentRecord[];
 
   const totalDays = daysBetween(
@@ -76,7 +78,7 @@ export default async function InvestmentDetailPage({
 
       <PageHeader
         eyebrow={investment.reference}
-        title={plan?.name ?? "Investment"}
+        title={plan?.name ?? asset?.name ?? "Investment"}
         description={
           investment.status === "completed"
             ? "This investment has been settled. The principal and the applicable return were credited to your available balance."
@@ -86,6 +88,16 @@ export default async function InvestmentDetailPage({
         }
         actions={<StatusBadge status={investment.status} />}
       />
+
+      {asset ? (
+        <div className="mb-4">
+          <PositionLiveCard
+            investment={
+              investment as Investment & { asset?: MarketAsset | null }
+            }
+          />
+        </div>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
         <div className="space-y-4">
@@ -117,9 +129,23 @@ export default async function InvestmentDetailPage({
                   },
                   {
                     icon: TrendingUp,
-                    label: "Applicable return",
+                    label: asset ? "Quoted return" : "Applicable return",
                     value: formatPercent(investment.return_rate_applied),
                   },
+                  ...(asset
+                    ? [
+                        {
+                          icon: TrendingUp,
+                          label: "Return band",
+                          value: `${Number(investment.min_return_rate ?? asset.min_return_rate).toFixed(1)}% – ${Number(investment.max_return_rate ?? asset.max_return_rate).toFixed(1)}%`,
+                        },
+                        {
+                          icon: TrendingUp,
+                          label: "Guaranteed minimum",
+                          value: `${Number(investment.min_return_rate ?? asset.min_return_rate).toFixed(1)}%`,
+                        },
+                      ]
+                    : []),
                   {
                     icon: TrendingUp,
                     label:
@@ -222,13 +248,23 @@ export default async function InvestmentDetailPage({
             <CardContent className="space-y-3.5">
               <dl className="space-y-2.5 text-[12.5px]">
                 {[
-                  {
-                    label: "Return schedule",
-                    value:
-                      plan?.return_schedule === "lump_sum"
-                        ? "Lump sum"
-                        : "Periodic",
-                  },
+                  ...(asset
+                    ? [
+                        {
+                          label: "Asset class",
+                          value: asset.category.replace("_", " "),
+                        },
+                        { label: "Symbol", value: asset.symbol },
+                      ]
+                    : [
+                        {
+                          label: "Return schedule",
+                          value:
+                            plan?.return_schedule === "lump_sum"
+                              ? "Lump sum"
+                              : "Periodic",
+                        },
+                      ]),
                   {
                     label: "Amount",
                     value: formatCurrency(investment.amount, investment.currency),

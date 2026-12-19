@@ -54,6 +54,7 @@ export const ADMIN_NAV: {
     group: "Investments",
     items: [
       { href: "/admin/plans", label: "Investment plans", icon: PieChart },
+      { href: "/admin/markets", label: "Market assets", icon: Coins },
       { href: "/admin/investments", label: "Investments", icon: TrendingUp },
     ],
   },

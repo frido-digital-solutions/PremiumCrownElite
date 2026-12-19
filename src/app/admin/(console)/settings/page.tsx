@@ -285,6 +285,8 @@ const SETTING_DEFINITIONS = [
   { key: "hero_cta_secondary", label: "Secondary button label", type: "string", group: "website" },
   { key: "announcement_banner", label: "Announcement banner", type: "string", group: "website" },
   { key: "public_stats", label: "Public statistics", type: "json", group: "website", hint: "Only use figures you have verified. Leave empty to show live platform counters." },
+  { key: "house_stat_deposited", label: "House in numbers: deposited", type: "string", group: "website", hint: "First figure in 'The house in numbers' on the home page. Type any text, for example $593.88M or $1.2B." },
+  { key: "house_stat_investors", label: "House in numbers: investors", type: "string", group: "website", hint: "Second figure in 'The house in numbers' on the home page. Type any text, for example 27.3M." },
 ] as const;
 
 export default async function AdminSettingsPage({

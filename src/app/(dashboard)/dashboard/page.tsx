@@ -18,6 +18,7 @@ import {
   PortfolioPerformancePanel,
 } from "@/components/dashboard/portfolio-visuals";
 import { PageHeader } from "@/components/dashboard/page-header";
+import { LiveMarketBoard } from "@/components/dashboard/live-markets";
 import { DepositsInProgress } from "@/components/dashboard/deposits-in-progress";
 import { Alert } from "@/components/ui/alert";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -347,6 +348,11 @@ export default async function DashboardPage({
         </div>
       </div>
 
+      {/* Live markets */}
+      <div className="mt-6">
+        <LiveMarketBoard />
+      </div>
+
       {/* Chart + investments */}
       <div className="mt-6 grid gap-4 lg:grid-cols-[1.5fr_1fr]">
         <Card>
@@ -387,6 +393,8 @@ export default async function DashboardPage({
               <ul className="space-y-4">
                 {activeInvestments.slice(0, 4).map((investment) => {
                   const plan = investment.plan as { name?: string } | null;
+                  const asset = investment.asset as { name?: string } | null | undefined;
+                  const title = plan?.name ?? asset?.name ?? "Investment";
                   const elapsed = daysBetween(
                     investment.start_date,
                     investment.expected_maturity_date,
@@ -406,7 +414,7 @@ export default async function DashboardPage({
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <p className="truncate text-[13.5px] font-medium text-body">
-                              {plan?.name ?? "Investment"}
+                              {title}
                             </p>
                             <p className="mt-0.5 text-[11.5px] text-muted tabular">
                               {investment.reference}

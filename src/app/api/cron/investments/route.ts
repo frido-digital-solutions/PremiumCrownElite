@@ -43,6 +43,10 @@ export async function GET(request: Request) {
     return jsonError(error.message, 500);
   }
 
+  // Market-linked investments (stocks, ETFs, crypto, forex, commodities,
+  // indices, bonds, real estate) mature and settle on their own schedule.
+  await supabase.rpc("fn_process_due_market_investments");
+
   let matured = 0;
   let settled = 0;
   let notified = 0;

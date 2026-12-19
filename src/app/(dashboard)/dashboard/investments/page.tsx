@@ -3,6 +3,11 @@ import Link from "next/link";
 import { Clock, TrendingUp } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { InvestmentDialog } from "@/components/dashboard/investment-dialog";
+import {
+  LiveMarketBoard,
+  MarketAssetGrid,
+  PositionLiveCard,
+} from "@/components/dashboard/live-markets";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -10,7 +15,12 @@ import { Progress } from "@/components/ui/skeleton";
 import { getSessionProfile } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getFinancialSummary, getInvestments } from "@/lib/services/user";
-import type { InvestmentPlan, InvestmentReturnSchedule } from "@/lib/types";
+import type {
+  Investment,
+  InvestmentPlan,
+  InvestmentReturnSchedule,
+  MarketAsset,
+} from "@/lib/types";
 import { hasTransactionPin } from "@/lib/services/transaction-pin";
 import {
   daysBetween,
@@ -31,7 +41,7 @@ export default async function InvestmentsPage() {
 
   const supabase = createAdminClient();
 
-  const [investments, summary, plansRes, tiersRes, hasPin] = await Promise.all([
+  const [investments, summary, plansRes, tiersRes, assetsRes, hasPin] = await Promise.all([
     getInvestments(user.id),
     getFinancialSummary(user.id),
     supabase
@@ -46,18 +56,39 @@ export default async function InvestmentsPage() {
       .from("investment_return_schedules")
       .select("*")
       .order("display_order"),
+    supabase
+      .from("market_assets")
+      .select("*")
+      .eq("is_public", true)
+      .eq("is_active", true)
+      .order("display_order"),
     hasTransactionPin(user.id),
   ]);
 
   const plans = (plansRes.data ?? []) as InvestmentPlan[];
   const tiers = (tiersRes.data ?? []) as InvestmentReturnSchedule[];
+  const marketAssets = (assetsRes.data ?? []) as MarketAsset[];
   const available = Number(summary?.available_balance ?? 0);
 
-  const active = investments.filter((investment) =>
+  const marketPositions = investments.filter((investment) => investment.asset_id) as (Investment & {
+    asset?: MarketAsset | null;
+  })[];
+  const activeMarket = marketPositions.filter((investment) =>
     ["active", "pending", "matured"].includes(investment.status),
   );
-  const closed = investments.filter((investment) =>
+  const closedMarket = marketPositions.filter((investment) =>
     ["completed", "cancelled"].includes(investment.status),
+  );
+
+  const active = investments.filter(
+    (investment) =>
+      !investment.asset_id &&
+      ["active", "pending", "matured"].includes(investment.status),
+  );
+  const closed = investments.filter(
+    (investment) =>
+      !investment.asset_id &&
+      ["completed", "cancelled"].includes(investment.status),
   );
 
   return (
@@ -65,7 +96,7 @@ export default async function InvestmentsPage() {
       <PageHeader
         eyebrow="Investments"
         title="My investments"
-        description="Every subscription with its reference, applied return, maturity date and full activity history."
+        description="Company plans and market assets — stocks, ETFs, crypto, forex, commodities, indices, bonds and real estate — with live charts, applied returns and full activity history."
       />
 
       {/* Summary */}
@@ -77,6 +108,11 @@ export default async function InvestmentsPage() {
               investments.filter((investment) => investment.status === "active").length,
             ),
             hint: formatCurrency(summary?.active_investments ?? 0),
+          },
+          {
+            label: "Market positions",
+            value: String(activeMarket.length),
+            hint: "Stocks, ETFs, crypto and more",
           },
           {
             label: "Total invested",
@@ -112,10 +148,72 @@ export default async function InvestmentsPage() {
         ))}
       </div>
 
-      {/* Active */}
+      {/* Live market board */}
+      <div className="mt-6">
+        <LiveMarketBoard />
+      </div>
+
+      {/* Market positions with live charts */}
+      {activeMarket.length ? (
+        <div className="mt-6">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="text-[15px] font-semibold tracking-tight text-body">
+                Your market positions
+              </h2>
+              <p className="mt-0.5 text-[12.5px] text-muted">
+                Live simulated price charts against your entry price. The
+                quoted return and guaranteed minimum are locked at purchase.
+              </p>
+            </div>
+            <Link
+              href="#markets"
+              className="text-[12.5px] font-medium text-brand hover:text-brand-strong"
+            >
+              Invest in more markets →
+            </Link>
+          </div>
+          <div className="grid gap-3 lg:grid-cols-2">
+            {activeMarket.map((position) => (
+              <PositionLiveCard key={position.id} investment={position} />
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Market assets */}
+      <Card className="mt-6" id="markets">
+        <CardHeader>
+          <div>
+            <CardTitle>Invest in global markets</CardTitle>
+            <p className="mt-0.5 text-[12.5px] text-muted">
+              Stocks, ETFs, crypto, forex, commodities, indices, bonds and
+              real estate. The return is set inside each asset&apos;s published
+              band, and the minimum is always guaranteed.
+            </p>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {marketAssets.length ? (
+            <MarketAssetGrid
+              assets={marketAssets}
+              availableBalance={available}
+              hasPin={hasPin}
+            />
+          ) : (
+            <EmptyState
+              compact
+              title="No market assets are open"
+              description="Our administrators have not published any market assets at the moment."
+            />
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Active company plans */}
       <Card className="mt-6">
         <CardHeader>
-          <CardTitle>Current investments</CardTitle>
+          <CardTitle>Current plan investments</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           {active.length ? (
@@ -212,11 +310,52 @@ export default async function InvestmentsPage() {
         </CardContent>
       </Card>
 
+      {/* Closed market positions */}
+      {closedMarket.length ? (
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle>Closed market positions</CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <ul className="divide-y divide-line">
+              {closedMarket.map((investment) => (
+                <li key={investment.id}>
+                  <Link
+                    href={`/dashboard/investments/${investment.id}`}
+                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-surface-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-[13.5px] font-medium text-body">
+                        {investment.asset?.name ?? "Market investment"}
+                      </p>
+                      <p className="mt-0.5 text-[11.5px] text-muted tabular">
+                        {investment.reference} · {formatDate(investment.created_at)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-4">
+                      <div className="text-right">
+                        <p className="text-[13px] font-semibold text-body tabular">
+                          {formatCurrency(investment.amount)}
+                        </p>
+                        <p className="text-[11px] text-accent-strong tabular">
+                          +{formatCurrency(investment.realized_return_amount)}
+                        </p>
+                      </div>
+                      <StatusBadge status={investment.status} />
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
+
       {/* Available plans */}
       <Card className="mt-6">
         <CardHeader>
           <div>
-            <CardTitle>Available plans</CardTitle>
+            <CardTitle>Company investment plans</CardTitle>
             <p className="mt-0.5 text-[12.5px] text-muted">
               Only plans that are approved and open for subscription are listed.
             </p>

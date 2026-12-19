@@ -4,11 +4,19 @@ import { ArrowRight } from "lucide-react";
 import { Section, SectionHeading } from "@/components/public/section";
 import { Hero, type HeroSlide } from "@/components/public/sections/hero";
 import { PartnersMarquee } from "@/components/public/sections/partners-marquee";
-import { TrustStats } from "@/components/public/sections/trust-stats";
+import {
+  TrustStats,
+  DEFAULT_STAT_DEPOSITED,
+  DEFAULT_STAT_INVESTORS,
+} from "@/components/public/sections/trust-stats";
 import {
   ServicesGrid,
   SERVICE_IMAGES,
 } from "@/components/public/sections/services-grid";
+import { MarketPulse } from "@/components/public/sections/market-pulse";
+import { MarketsShowcase } from "@/components/public/sections/markets-showcase";
+import { TrustPillars } from "@/components/public/sections/trust-pillars";
+import { SpreadsBand } from "@/components/public/sections/spreads-band";
 import { SecurityBand } from "@/components/public/sections/security-band";
 import { PlansShowcase } from "@/components/public/sections/plans-showcase";
 import { GrowthCalculator } from "@/components/public/sections/growth-calculator";
@@ -18,7 +26,7 @@ import { CtaBanner } from "@/components/public/sections/cta-banner";
 import { DEFAULT_PARTNERSHIPS } from "@/lib/partners";
 import {
   getFaqs,
-  getLandingStats,
+  getMarketAssets,
   getPartnerships,
   getPublicPlans,
   getServices,
@@ -43,31 +51,26 @@ export default async function LandingPage() {
     plans,
     faqs,
     partnerships,
-    stats,
-    heroEyebrow,
-    heroTitle,
-    heroSubtitle,
+    marketAssets,
     heroCtaPrimary,
     heroCtaSecondary,
     aboutText,
     missionText,
+    statDeposited,
+    statInvestors,
   ] = await Promise.all([
     getCompanyIdentity(),
     getServices(),
     getPublicPlans(),
     getFaqs(),
     getPartnerships(),
-    getLandingStats(),
-    getPublicSetting<string>("hero_eyebrow", "PRIVATE WEALTH MANAGEMENT, BUILT TO OPERATE"),
-    getPublicSetting<string>("hero_title", "Put your capital to work, with clarity."),
-    getPublicSetting<string>(
-      "hero_subtitle",
-      "Investment products with documented terms, multi-rail deposits you can track end to end, and a support desk that answers.",
-    ),
+    getMarketAssets(),
     getPublicSetting<string>("hero_cta_primary", "Create an account"),
     getPublicSetting<string>("hero_cta_secondary", "Explore investment plans"),
     getPublicSetting<string>("company_about", ""),
     getPublicSetting<string>("company_mission", ""),
+    getPublicSetting<string>("house_stat_deposited", DEFAULT_STAT_DEPOSITED),
+    getPublicSetting<string>("house_stat_investors", DEFAULT_STAT_INVESTORS),
   ]);
 
   const heroSlides: HeroSlide[] = services
@@ -93,9 +96,6 @@ export default async function LandingPage() {
   return (
     <>
       <Hero
-        eyebrow={heroEyebrow}
-        title={heroTitle}
-        subtitle={heroSubtitle}
         ctaPrimary={heroCtaPrimary}
         ctaSecondary={heroCtaSecondary}
         slides={heroSlides}
@@ -105,11 +105,18 @@ export default async function LandingPage() {
         partners={partnerships.length ? partnerships : DEFAULT_PARTNERSHIPS}
       />
 
+      <MarketPulse />
+
       <TrustStats
-        stats={stats}
         about={aboutText || identity.about || identity.description}
         mission={missionText}
+        deposited={statDeposited}
+        investors={statInvestors}
       />
+
+      <MarketsShowcase assets={marketAssets} />
+
+      <SpreadsBand />
 
       {/* Services */}
       <Section tone="canvas">
@@ -143,6 +150,8 @@ export default async function LandingPage() {
           </div>
         ) : null}
       </Section>
+
+      <TrustPillars />
 
       <SecurityBand />
 

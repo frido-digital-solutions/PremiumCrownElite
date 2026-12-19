@@ -253,11 +253,53 @@ export interface InvestmentReturnSchedule {
   updated_at: string;
 }
 
+export type MarketCategory =
+  | "stocks"
+  | "etfs"
+  | "crypto"
+  | "forex"
+  | "commodities"
+  | "indices"
+  | "bonds"
+  | "real_estate";
+
+export interface MarketAsset {
+  id: string;
+  slug: string;
+  symbol: string;
+  name: string;
+  category: MarketCategory;
+  logo_url: string | null;
+  accent_color: string;
+  description: string;
+  long_description: string | null;
+  min_amount: number;
+  max_amount: number | null;
+  duration_days: number;
+  min_return_rate: number;
+  max_return_rate: number;
+  risk_level: RiskLevel;
+  base_price: number;
+  price_decimals: number;
+  is_public: boolean;
+  is_active: boolean;
+  display_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Investment {
   id: string;
   reference: string;
   user_id: string;
-  plan_id: string;
+  plan_id: string | null;
+  asset_id?: string | null;
+  min_return_rate?: number | null;
+  max_return_rate?: number | null;
+  asset?: Pick<
+    MarketAsset,
+    "id" | "slug" | "symbol" | "name" | "category" | "logo_url" | "accent_color" | "base_price" | "price_decimals" | "min_return_rate" | "max_return_rate" | "duration_days" | "risk_level"
+  > | null;
   amount: number;
   currency: string;
   start_date: string;

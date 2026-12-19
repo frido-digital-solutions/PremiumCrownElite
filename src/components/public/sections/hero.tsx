@@ -14,10 +14,43 @@ export interface HeroSlide {
 }
 
 const ASSURANCES = [
-  "Verified before credited",
-  "Every movement PIN-protected",
-  "Full transaction ledger",
-  "A named human on support",
+  "Encrypted transactions",
+  "PIN-protected withdrawals",
+  "Verified deposit processing",
+  "Dedicated client support",
+];
+
+const HEADLINES = [
+  {
+    title: "Put your capital to work, with clarity.",
+    subtitle:
+      "Investment products with published terms, deposits you can track end to end, and a support desk that answers.",
+  },
+  {
+    title: "Invest with terms you can read first.",
+    subtitle:
+      "Each plan states its minimum, maximum, duration and return before you subscribe, so you know what to expect.",
+  },
+  {
+    title: "Move money across the rails you already use.",
+    subtitle:
+      "Bank transfer, card and crypto deposits, each verified and recorded on your account before it is credited.",
+  },
+  {
+    title: "Exchange gift cards at rates shown upfront.",
+    subtitle:
+      "Choose the card, see the rate before you confirm, and follow the balance as it reaches your account.",
+  },
+  {
+    title: "Manage every account from one dashboard.",
+    subtitle:
+      "Balances, investments, deposits and withdrawals in one place, protected by your password and PIN.",
+  },
+  {
+    title: "Withdraw to your bank when you choose.",
+    subtitle:
+      "Submit a request, confirm it with your PIN, and follow each step until the funds reach you.",
+  },
 ];
 
 const SLIDE_MS = 6500;
@@ -25,21 +58,15 @@ const SLIDE_MS = 6500;
 /**
  * The opening statement.
  *
- * A full-bleed cinematic slideshow of our own product renders. Each slide is
- * one of our six services, so the hero shows what the platform actually does
- * while the headline stays still. The slideshow can be paused or stepped.
+ * A full-bleed slideshow of our own product renders. Each slide is one of our
+ * services, and the headline and subtitle change with it. The slideshow can be
+ * paused or stepped.
  */
 export function Hero({
-  eyebrow,
-  title,
-  subtitle,
   ctaPrimary,
   ctaSecondary,
   slides,
 }: {
-  eyebrow: string;
-  title: string;
-  subtitle: string;
   ctaPrimary: string;
   ctaSecondary: string;
   slides: HeroSlide[];
@@ -48,6 +75,7 @@ export function Hero({
   const [paused, setPaused] = useState(false);
   const count = slides.length;
   const active = slides[index] ?? slides[0];
+  const copy = HEADLINES[index % HEADLINES.length];
 
   useEffect(() => {
     if (paused || count < 2) return;
@@ -63,7 +91,7 @@ export function Hero({
     return () => window.clearInterval(timer);
   }, [paused, count]);
 
-  const words = title.trim().split(/\s+/);
+  const words = copy.title.trim().split(/\s+/);
   const accentFrom = Math.max(words.length - 3, 0);
 
   return (
@@ -97,12 +125,10 @@ export function Hero({
       </div>
 
       <div className="relative z-10 mx-auto flex w-full max-w-[1120px] flex-1 flex-col items-center justify-center px-5 pb-10 pt-20 text-center sm:px-6 lg:px-8 lg:pb-14 lg:pt-24">
-        <p className="inline-flex items-center gap-2.5 rounded-full border border-gold/30 bg-white/[0.05] px-4 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.26em] text-gold-soft backdrop-blur">
-          <span className="size-1.5 rotate-45 bg-gold" aria-hidden />
-          {eyebrow}
-        </p>
-
-        <h1 className="mt-7 max-w-[15ch] font-display text-[46px] font-medium leading-[0.98] tracking-[-0.02em] text-white text-balance sm:text-[66px] lg:text-[84px]">
+        <h1
+          key={`title-${index}`}
+          className="lp-copy-in max-w-[15ch] font-display text-[46px] font-medium leading-[0.98] tracking-[-0.02em] text-white text-balance sm:text-[66px] lg:text-[84px]"
+        >
           {words.map((word, i) => (
             <span
               key={i}
@@ -114,8 +140,11 @@ export function Hero({
           ))}
         </h1>
 
-        <p className="mt-6 max-w-[60ch] text-[15.5px] leading-relaxed text-slate-200/90 text-pretty sm:text-[17px]">
-          {subtitle}
+        <p
+          key={`sub-${index}`}
+          className="lp-copy-in mt-6 max-w-[60ch] text-[15.5px] leading-relaxed text-slate-200/90 text-pretty sm:text-[17px]"
+        >
+          {copy.subtitle}
         </p>
 
         <div className="mt-9 flex flex-col items-center gap-3 sm:flex-row">
