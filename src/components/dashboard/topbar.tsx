@@ -1,13 +1,14 @@
-import Link from "next/link";
-import { Bell } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { NotificationBell } from "@/components/dashboard/notification-bell";
+import type { Notification } from "@/lib/types";
 
 /** Compact desktop header for the customer dashboard. */
 export function DashboardTopbar({
   unreadNotifications = 0,
+  notifications = [],
   title,
 }: {
   unreadNotifications?: number;
+  notifications?: Notification[];
   title?: string;
 }) {
   return (
@@ -17,25 +18,7 @@ export function DashboardTopbar({
       </p>
 
       <div className="flex items-center gap-2">
-        <Link
-          href="/dashboard/notifications"
-          aria-label={
-            unreadNotifications > 0
-              ? `${unreadNotifications} unread notifications`
-              : "Notifications"
-          }
-          className={cn(
-            "relative flex size-9 items-center justify-center rounded-lg text-muted transition-colors",
-            "hover:bg-surface-2 hover:text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
-          )}
-        >
-          <Bell className="size-[18px]" aria-hidden />
-          {unreadNotifications > 0 ? (
-            <span className="absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full bg-brand text-[9.5px] font-bold text-ink tabular">
-              {unreadNotifications > 9 ? "9+" : unreadNotifications}
-            </span>
-          ) : null}
-        </Link>
+        <NotificationBell notifications={notifications} unread={unreadNotifications} />
       </div>
     </div>
   );

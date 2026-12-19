@@ -79,6 +79,31 @@
   --animate-crown-drip: crown-drip 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   --animate-loader-bar: loader-bar 1.6s ease-in-out infinite;
   --animate-pin-shake: pin-shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  --animate-sheet-up: sheet-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes sheet-up {
+  from {
+    opacity: 0.6;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pce-bar-shimmer {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+.pce-bar-shimmer {
+  animation: pce-bar-shimmer 1.9s linear infinite;
 }
 
 @keyframes pin-shake {

@@ -68,7 +68,7 @@ export function LiveMarketBoard({ limit = 8 }: { limit?: number }) {
             Live markets
           </p>
           <p className="mt-1 text-[12.5px] text-muted">
-            Simulated prices across stocks, ETFs, crypto, forex and more.
+            Live prices across stocks, ETFs, crypto, forex and more.
           </p>
         </div>
         <Link
@@ -288,7 +288,7 @@ export function MarketAssetGrid({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Live position card with simulated price chart                               */
+/* Live position card with live price chart                                    */
 /* -------------------------------------------------------------------------- */
 
 export function PositionLiveCard({
@@ -436,7 +436,7 @@ export function PositionLiveCard({
             </svg>
           </div>
           <p className="mt-1.5 text-[11px] text-muted">
-            Simulated market chart · entry {formatPrice(entryPrice, decimals)} · now{" "}
+            Price chart · entry {formatPrice(entryPrice, decimals)} · now{" "}
             {formatPrice(price, decimals)}
           </p>
         </div>

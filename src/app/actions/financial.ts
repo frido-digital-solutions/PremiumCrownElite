@@ -309,6 +309,51 @@ export async function startCryptoDepositAction(
 }
 
 /**
+ * Closes an unpaid cryptocurrency payment session once its window has passed.
+ * The session is marked expired so it can never be resumed or submitted.
+ */
+export async function expireCryptoDepositAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await currentUser();
+    const depositRequestId = String(formData.get("depositRequestId") ?? "").trim();
+    if (!depositRequestId) return actionFail("Missing payment session.");
+
+    const supabase = createAdminClient();
+    const { data: request } = await supabase
+      .from("deposit_requests")
+      .select("id, method_type, status, expires_at, payment_reference")
+      .eq("id", depositRequestId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (!request) return actionFail("That payment session could not be found.");
+    if (request.method_type !== "crypto") {
+      return actionFail("That is not a cryptocurrency payment session.");
+    }
+
+    const unpaid = !String(request.payment_reference ?? "").trim();
+    const windowPassed =
+      !request.expires_at ||
+      new Date(request.expires_at).getTime() <= Date.now();
+
+    if (request.status === "pending" && unpaid && windowPassed) {
+      await supabase
+        .from("deposit_requests")
+        .update({ status: "expired", updated_at: new Date().toISOString() })
+        .eq("id", depositRequestId)
+        .eq("status", "pending");
+      revalidatePath("/dashboard");
+      revalidatePath("/dashboard/deposit");
+    }
+
+    return actionOk("Payment window closed.");
+  });
+}
+
+/**
  * Attaches a transaction hash to an open cryptocurrency payment session.
  *
  * The session leaves the expiry queue once the customer has paid, so the
@@ -371,6 +416,20 @@ export async function submitCryptoTxHashAction(
     }
     if (request.status !== "pending") {
       return actionFail("This payment session is no longer open.");
+    }
+    if (
+      request.expires_at &&
+      new Date(request.expires_at).getTime() <= Date.now()
+    ) {
+      await supabase
+        .from("deposit_requests")
+        .update({ status: "expired", updated_at: new Date().toISOString() })
+        .eq("id", depositRequestId)
+        .eq("status", "pending");
+      revalidatePath("/dashboard");
+      return actionFail(
+        "This payment window has closed. Please start a new payment session.",
+      );
     }
 
     const { data: existing } = await supabase

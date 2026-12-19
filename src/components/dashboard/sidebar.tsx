@@ -19,7 +19,9 @@ import {
 import { buttonStyles } from "@/components/ui/button-styles";
 import { Avatar } from "@/components/ui/avatar";
 import { BrandMark } from "@/components/brand/brand-mark";
+import { NotificationBell } from "@/components/dashboard/notification-bell";
 import { cn } from "@/lib/utils";
+import type { Notification } from "@/lib/types";
 
 export const DASHBOARD_NAV = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
@@ -37,10 +39,12 @@ export const DASHBOARD_NAV = [
 export function DashboardSidebar({
   user,
   unreadNotifications = 0,
+  notifications = [],
   logoutAction,
 }: {
   user: { firstName: string; lastName: string; email: string; avatarUrl?: string | null };
   unreadNotifications?: number;
+  notifications?: Notification[];
   logoutAction: () => Promise<void>;
 }) {
   const pathname = usePathname();
@@ -135,16 +139,19 @@ export function DashboardSidebar({
             Premium Crown Elite
           </span>
         </Link>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-label="Open navigation"
-          className="flex size-9 items-center justify-center rounded-lg text-body transition-colors hover:bg-surface-2"
-        >
-          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8">
-            <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
-          </svg>
-        </button>
+        <div className="flex items-center gap-1">
+          <NotificationBell notifications={notifications} unread={unreadNotifications} />
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-label="Open navigation"
+            className="flex size-9 items-center justify-center rounded-lg text-body transition-colors hover:bg-surface-2"
+          >
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       {/* Desktop sidebar */}

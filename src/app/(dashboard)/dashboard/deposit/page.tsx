@@ -74,7 +74,21 @@ export default async function DepositPage({
       .eq("status", "pending")
       .maybeSingle();
 
-    if (request && request.crypto_network_id) {
+    // A payment window that has already passed is closed for good, so it
+    // can never be resumed.
+    const windowPassed =
+      request?.expires_at &&
+      !String(request.payment_reference ?? "").trim() &&
+      new Date(request.expires_at).getTime() <= Date.now();
+    if (request && windowPassed) {
+      await supabase
+        .from("deposit_requests")
+        .update({ status: "expired", updated_at: new Date().toISOString() })
+        .eq("id", request.id)
+        .eq("status", "pending");
+    }
+
+    if (request && !windowPassed && request.crypto_network_id) {
       const { data: network } = await supabase
         .from("crypto_networks")
         .select("*")

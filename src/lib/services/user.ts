@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type {
   DepositRequest,
   FinancialSummary,
@@ -149,6 +150,19 @@ export const getUnreadNotificationCount = cache(async (userId: string) => {
 
 export const getPendingRequests = cache(async (userId: string) => {
   const supabase = await createClient();
+
+  // Unpaid crypto payment windows that have passed are closed so they never
+  // show as pending or offer a resume link again.
+  const nowIso = new Date().toISOString();
+  await createAdminClient()
+    .from("deposit_requests")
+    .update({ status: "expired", updated_at: nowIso })
+    .eq("user_id", userId)
+    .eq("method_type", "crypto")
+    .eq("status", "pending")
+    .is("payment_reference", null)
+    .not("expires_at", "is", null)
+    .lte("expires_at", nowIso);
 
   const [deposits, withdrawals, gifts] = await Promise.all([
     supabase

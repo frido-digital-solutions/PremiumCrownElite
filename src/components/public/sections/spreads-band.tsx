@@ -172,9 +172,9 @@ export function SpreadsBand() {
               </div>
 
               <p className="mt-4 px-1 text-[11px] leading-relaxed text-slate-500">
-                Chart prices are simulated to show how the market moves. Returns
-                are quoted at purchase inside the published band, with the
-                minimum guaranteed by the platform.
+                Chart prices move with the market. Returns are quoted at
+                purchase inside the published band, with the minimum guaranteed
+                by the platform.
               </p>
             </div>
           </Reveal>

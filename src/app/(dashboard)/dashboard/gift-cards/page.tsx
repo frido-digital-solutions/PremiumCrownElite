@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Gift, Plus } from "lucide-react";
+import { Gift } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/page-header";
-import { GiftCardForm } from "@/components/dashboard/gift-card-form";
+import { GiftCardWizard } from "@/components/dashboard/gift-card-wizard";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { buttonStyles } from "@/components/ui/button-styles";
 import { getSessionProfile } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { GiftCardBrand, GiftCardExchangeRequest } from "@/lib/types";
@@ -44,20 +42,16 @@ export default async function GiftCardsPage() {
       <PageHeader
         eyebrow="Gift card exchange"
         title="Exchange a gift card"
-        description="Submit your card details and clear photographs. An administrator verifies the card before any value is credited to your balance."
-        actions={
-          <Link
-            href="#new-exchange"
-            className={buttonStyles({ variant: "secondary", size: "md" })}
-          >
-            <Plus className="size-4" aria-hidden />
-            New exchange
-          </Link>
-        }
+        description="Choose your card, enter its details and upload clear photos. An administrator verifies the card before any value is credited."
       />
 
+      {/* New exchange wizard */}
+      <div id="new-exchange" className="scroll-mt-24">
+        <GiftCardWizard brands={brands} />
+      </div>
+
       {/* History */}
-      <Card>
+      <Card className="mt-6">
         <CardHeader>
           <CardTitle>Exchange history</CardTitle>
         </CardHeader>
@@ -131,14 +125,6 @@ export default async function GiftCardsPage() {
         </CardContent>
       </Card>
 
-      {/* New exchange */}
-      <div id="new-exchange" className="mt-8 scroll-mt-24">
-        <PageHeader
-          title="New exchange request"
-          description="Complete the form and we will generate a reference for your submission."
-        />
-        <GiftCardForm brands={brands} />
-      </div>
     </>
   );
 }

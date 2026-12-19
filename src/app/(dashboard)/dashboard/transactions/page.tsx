@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import { ArrowDownLeft, ArrowUpRight, History, Search } from "lucide-react";
+import { History, Search } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/page-header";
-import { StatusBadge } from "@/components/ui/badge";
+import { TransactionsList } from "@/components/dashboard/transactions-list";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getSessionProfile } from "@/lib/supabase/server";
 import { getTransactions } from "@/lib/services/user";
-import { TRANSACTION_TYPE_LABELS } from "@/lib/constants";
-import { buildQuery, formatCurrency, formatDateTime } from "@/lib/utils";
+import { buildQuery } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Transactions",
@@ -25,6 +24,17 @@ const FILTERS = [
   { value: "withdrawal_fee", label: "Fees" },
   { value: "refund", label: "Refunds" },
   { value: "adjustment", label: "Adjustments" },
+];
+
+const STATUS_FILTERS = [
+  { value: "all", label: "All statuses" },
+  { value: "pending", label: "Pending" },
+  { value: "processing", label: "Processing" },
+  { value: "completed", label: "Completed" },
+  { value: "paid", label: "Paid" },
+  { value: "approved", label: "Approved" },
+  { value: "declined", label: "Declined" },
+  { value: "reversed", label: "Reversed" },
 ];
 
 export default async function TransactionsPage({
@@ -65,17 +75,13 @@ export default async function TransactionsPage({
 
   return (
     <>
-      <PageHeader
-        eyebrow="Transactions"
-        title="Transaction history"
-        description="Every movement on your account with its reference, type, status and the exact amount that was applied."
-      />
+      <PageHeader eyebrow="Transactions" title="Transaction history" />
 
       {/* Filters */}
       <form method="get" className="mb-5">
         <Card>
-          <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
+          <CardContent className="space-y-2.5">
+            <div className="relative">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
                 aria-hidden
@@ -89,45 +95,41 @@ export default async function TransactionsPage({
               />
             </div>
 
-            <select
-              name="type"
-              defaultValue={type}
-              className="h-10 rounded-[10px] border border-line bg-surface px-3 text-[13px] text-body focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
-            >
-              {FILTERS.map((filter) => (
-                <option key={filter.value} value={filter.value}>
-                  {filter.label}
-                </option>
-              ))}
-            </select>
+            {/* Type and status always sit in one row, including on phones. */}
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2">
+              <select
+                name="type"
+                defaultValue={type}
+                aria-label="Transaction type"
+                className="h-10 w-full min-w-0 rounded-[10px] border border-line bg-surface px-2.5 text-[12.5px] text-body focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+              >
+                {FILTERS.map((filter) => (
+                  <option key={filter.value} value={filter.value}>
+                    {filter.label}
+                  </option>
+                ))}
+              </select>
 
-            <select
-              name="status"
-              defaultValue={status}
-              className="h-10 rounded-[10px] border border-line bg-surface px-3 text-[13px] text-body focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
-            >
-              {[
-                { value: "all", label: "All statuses" },
-                { value: "pending", label: "Pending" },
-                { value: "processing", label: "Processing" },
-                { value: "completed", label: "Completed" },
-                { value: "paid", label: "Paid" },
-                { value: "approved", label: "Approved" },
-                { value: "declined", label: "Declined" },
-                { value: "reversed", label: "Reversed" },
-              ].map((filter) => (
-                <option key={filter.value} value={filter.value}>
-                  {filter.label}
-                </option>
-              ))}
-            </select>
+              <select
+                name="status"
+                defaultValue={status}
+                aria-label="Transaction status"
+                className="h-10 w-full min-w-0 rounded-[10px] border border-line bg-surface px-2.5 text-[12.5px] text-body focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+              >
+                {STATUS_FILTERS.map((filter) => (
+                  <option key={filter.value} value={filter.value}>
+                    {filter.label}
+                  </option>
+                ))}
+              </select>
 
-            <button
-              type="submit"
-              className="h-10 shrink-0 rounded-[10px] bg-ink px-4 text-[13px] font-medium text-white transition-colors hover:bg-ink-soft"
-            >
-              Apply
-            </button>
+              <button
+                type="submit"
+                className="h-10 shrink-0 rounded-[10px] bg-ink px-4 text-[13px] font-medium text-white transition-colors hover:bg-ink-soft"
+              >
+                Apply
+              </button>
+            </div>
           </CardContent>
         </Card>
       </form>
@@ -136,55 +138,7 @@ export default async function TransactionsPage({
       <Card>
         <CardContent className="p-0">
           {result.rows.length ? (
-            <ul className="divide-y divide-line">
-              {result.rows.map((transaction) => (
-                <li
-                  key={transaction.id}
-                  className="flex flex-wrap items-center gap-3.5 px-5 py-4 transition-colors hover:bg-surface-2"
-                >
-                  <span
-                    className={
-                      transaction.direction === "credit"
-                        ? "flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-accent-strong"
-                        : "flex size-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-muted"
-                    }
-                  >
-                    {transaction.direction === "credit" ? (
-                      <ArrowDownLeft className="size-[18px]" aria-hidden />
-                    ) : (
-                      <ArrowUpRight className="size-[18px]" aria-hidden />
-                    )}
-                  </span>
-
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13.5px] font-medium text-body">
-                      {TRANSACTION_TYPE_LABELS[transaction.type] ?? transaction.type}
-                    </p>
-                    <p className="mt-0.5 truncate text-[11.5px] text-muted">
-                      {transaction.description || transaction.reference}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-muted tabular">
-                      {transaction.reference} ·{" "}
-                      {formatDateTime(transaction.created_at)}
-                    </p>
-                  </div>
-
-                  <div className="flex w-32 flex-col items-end gap-1.5">
-                    <p
-                      className={
-                        transaction.direction === "credit"
-                          ? "text-[14px] font-semibold text-accent-strong tabular"
-                          : "text-[14px] font-semibold text-body tabular"
-                      }
-                    >
-                      {transaction.direction === "credit" ? "+" : "−"}
-                      {formatCurrency(transaction.amount, transaction.currency)}
-                    </p>
-                    <StatusBadge status={transaction.status} />
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <TransactionsList rows={result.rows} variant="full" />
           ) : (
             <EmptyState
               icon={<History className="size-6" aria-hidden />}

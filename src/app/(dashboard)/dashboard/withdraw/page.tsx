@@ -47,48 +47,42 @@ export default async function WithdrawPage() {
     <>
       <PageHeader
         eyebrow="Withdraw"
-        title="Request a withdrawal"
-        description="Your available balance is shown below. The amount you request is reserved immediately and settled only once the payout has actually been made."
+        title="Withdraw funds"
+        description="Request a payout to your bank account or crypto wallet. The amount is reserved while it is processed."
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        {[
-          { label: "Available balance", value: available },
-          { label: "Reserved", value: Number(summary?.reserved_balance ?? 0) },
-          { label: "Lifetime withdrawn", value: Number(summary?.lifetime_withdrawn ?? 0) },
-        ].map((stat) => (
-          <div
-            key={stat.label}
-            className="rounded-card border border-line bg-surface p-4 shadow-card"
-          >
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
-              {stat.label}
-            </p>
-            <p className="mt-2 text-[20px] font-semibold tracking-tight text-body tabular">
-              {formatCurrency(stat.value)}
-            </p>
-          </div>
-        ))}
+      {/* Balance strip */}
+      <div className="mb-5 overflow-hidden rounded-card border border-line bg-surface shadow-card">
+        <div className="grid grid-cols-3 divide-x divide-line">
+          {[
+            { label: "Available", value: available, accent: true },
+            { label: "Reserved", value: Number(summary?.reserved_balance ?? 0) },
+            {
+              label: "Lifetime withdrawn",
+              value: Number(summary?.lifetime_withdrawn ?? 0),
+            },
+          ].map((stat) => (
+            <div key={stat.label} className="px-3 py-3.5 sm:px-4">
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">
+                {stat.label}
+              </p>
+              <p
+                className={`mt-1 text-[16px] font-semibold tracking-tight tabular sm:text-[18px] ${
+                  stat.accent ? "text-brand-strong" : "text-body"
+                }`}
+              >
+                {formatCurrency(stat.value)}
+              </p>
+            </div>
+          ))}
+        </div>
       </div>
 
-      <Card className="mt-6">
-        <CardHeader>
-          <div>
-            <CardTitle>New withdrawal</CardTitle>
-            <p className="mt-0.5 text-[12.5px] text-muted">
-              Choose a method, enter the amount and provide your destination
-              details.
-            </p>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <WithdrawalForm
-            methods={methods}
-            availableBalance={available}
-            hasPin={hasPin}
-          />
-        </CardContent>
-      </Card>
+      <WithdrawalForm
+        methods={methods}
+        availableBalance={available}
+        hasPin={hasPin}
+      />
 
       <Card className="mt-6">
         <CardHeader>

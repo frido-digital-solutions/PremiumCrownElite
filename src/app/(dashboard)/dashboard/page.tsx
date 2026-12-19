@@ -2,10 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
-  ArrowDownLeft,
   ArrowUpRight,
   ArrowLeftRight,
-  Bell,
   Gift,
   LifeBuoy,
   TrendingUp,
@@ -19,31 +17,28 @@ import {
 } from "@/components/dashboard/portfolio-visuals";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { LiveMarketBoard } from "@/components/dashboard/live-markets";
-import { DepositsInProgress } from "@/components/dashboard/deposits-in-progress";
+import { PendingOverview } from "@/components/dashboard/pending-overview";
+import {
+  ActiveInvestmentShowcase,
+  type ShowcaseInvestment,
+} from "@/components/dashboard/active-investment-showcase";
+import { TransactionsList } from "@/components/dashboard/transactions-list";
 import { Alert } from "@/components/ui/alert";
-import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Progress } from "@/components/ui/skeleton";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { getSessionProfile } from "@/lib/supabase/server";
 import {
   getActivitySeries,
   getFinancialSummary,
   getInvestments,
-  getNotifications,
   getPendingRequests,
   getPortfolioSeries,
   getTransactions,
 } from "@/lib/services/user";
 import { getMarketSnapshot } from "@/lib/services/market";
 import { hasTransactionPin } from "@/lib/services/transaction-pin";
-import {
-  daysBetween,
-  formatCurrency,
-  formatRelative,
-  TREND_LABEL,
-} from "@/components/dashboard/dashboard-helpers";
+import { formatCurrency } from "@/components/dashboard/dashboard-helpers";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -68,7 +63,6 @@ export default async function DashboardPage({
     summary,
     transactions,
     investments,
-    notifications,
     pending,
     activity,
     portfolio,
@@ -78,7 +72,6 @@ export default async function DashboardPage({
     getFinancialSummary(user.id),
     getTransactions(user.id, { pageSize: 6 }),
     getInvestments(user.id),
-    getNotifications(user.id, 5),
     getPendingRequests(user.id),
     getActivitySeries(user.id),
     getPortfolioSeries(user.id, 12),
@@ -95,12 +88,42 @@ export default async function DashboardPage({
     (investment) =>
       investment.status === "active" || investment.status === "pending",
   );
-  const completedInvestments = investments.filter(
-    (investment) => investment.status === "completed",
-  );
-
-  const pendingTotal =
-    pending.deposits.length + pending.withdrawals.length + pending.giftCards.length;
+  const showcaseInvestments: ShowcaseInvestment[] = activeInvestments.map((investment) => {
+    const asset = investment.asset as
+      | {
+          name?: string | null;
+          symbol?: string | null;
+          base_price?: number | string | null;
+          price_decimals?: number | string | null;
+          logo_url?: string | null;
+          accent_color?: string | null;
+        }
+      | null
+      | undefined;
+    const plan = investment.plan as { name?: string | null } | null | undefined;
+    return {
+      id: investment.id,
+      reference: investment.reference,
+      amount: Number(investment.amount) || 0,
+      currency: investment.currency || "USD",
+      start_date: investment.start_date,
+      expected_maturity_date: investment.expected_maturity_date,
+      status: investment.status,
+      return_rate_applied: Number(investment.return_rate_applied) || 0,
+      expected_return_amount: Number(investment.expected_return_amount) || 0,
+      asset: asset
+        ? {
+            name: asset.name ?? "Market asset",
+            symbol: asset.symbol ?? "",
+            base_price: Number(asset.base_price) || 100,
+            price_decimals: Number(asset.price_decimals ?? 2),
+            logo_url: asset.logo_url ?? null,
+            accent_color: asset.accent_color ?? null,
+          }
+        : null,
+      plan: plan?.name ? { name: plan.name } : null,
+    };
+  });
 
   const quickActions = [
     { href: "/dashboard/deposit", label: "Deposit", icon: Wallet, tone: "brand" },
@@ -270,39 +293,19 @@ export default async function DashboardPage({
         </Card>
       </div>
 
-      {/* Pending work */}
-      {pendingTotal > 0 ? (
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <PendingCard
-            label="Pending deposits"
-            count={pending.deposits.length}
-            amount={summary?.pending_deposits ?? 0}
-            href="/dashboard/transactions"
-          />
-          <PendingCard
-            label="Pending withdrawals"
-            count={pending.withdrawals.length}
-            amount={summary?.pending_withdrawals ?? 0}
-            href="/dashboard/transactions"
-          />
-          <PendingCard
-            label="Gift cards in review"
-            count={pending.giftCards.length}
-            amount={null}
-            href="/dashboard/gift-cards"
-          />
-        </div>
-      ) : null}
+      {/* Pending work — one card with a bottom sheet per type */}
+      <div className="mt-4">
+        <PendingOverview
+          deposits={pending.deposits}
+          withdrawals={pending.withdrawals}
+          giftCards={pending.giftCards}
+          depositAmount={Number(summary?.pending_deposits ?? 0)}
+          withdrawalAmount={Number(summary?.pending_withdrawals ?? 0)}
+        />
+      </div>
 
-      {/* Payments in progress */}
-      {pending.deposits.length ? (
-        <div className="mt-4">
-          <DepositsInProgress deposits={pending.deposits} />
-        </div>
-      ) : null}
-
-      {/* Quick actions */}
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      {/* Quick actions (desktop; phones use the bottom navigation) */}
+      <div className="mt-6 hidden grid-cols-5 gap-3 lg:grid">
         {quickActions.map((action) => {
           const Icon = action.icon;
           return (
@@ -320,11 +323,14 @@ export default async function DashboardPage({
         })}
       </div>
 
-      {/* Portfolio performance + allocation + market */}
+      {/* Active investment + portfolio performance + allocation + market */}
       <div className="mt-6 grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-        <PortfolioPerformancePanel data={portfolio} />
+        <div className="min-w-0 space-y-4">
+          <ActiveInvestmentShowcase investments={showcaseInvestments} />
+          <PortfolioPerformancePanel data={portfolio} />
+        </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <AllocationBreakdown
             data={[
               {
@@ -353,8 +359,8 @@ export default async function DashboardPage({
         <LiveMarketBoard />
       </div>
 
-      {/* Chart + investments */}
-      <div className="mt-6 grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+      {/* Financial activity */}
+      <div className="mt-6">
         <Card>
           <CardHeader>
             <div>
@@ -377,242 +383,57 @@ export default async function DashboardPage({
             )}
           </CardContent>
         </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Active investments</CardTitle>
-            <Link
-              href="/dashboard/investments"
-              className="text-[12.5px] font-medium text-brand hover:text-brand-strong"
-            >
-              View all
-            </Link>
-          </CardHeader>
-          <CardContent>
-            {activeInvestments.length ? (
-              <ul className="space-y-4">
-                {activeInvestments.slice(0, 4).map((investment) => {
-                  const plan = investment.plan as { name?: string } | null;
-                  const asset = investment.asset as { name?: string } | null | undefined;
-                  const title = plan?.name ?? asset?.name ?? "Investment";
-                  const elapsed = daysBetween(
-                    investment.start_date,
-                    investment.expected_maturity_date,
-                  );
-                  const passed = Math.max(
-                    0,
-                    daysBetween(investment.start_date, new Date()),
-                  );
-                  const progress = elapsed > 0 ? (passed / elapsed) * 100 : 0;
-
-                  return (
-                    <li key={investment.id}>
-                      <Link
-                        href={`/dashboard/investments/${investment.id}`}
-                        className="block rounded-lg p-2 transition-colors hover:bg-surface-2"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="truncate text-[13.5px] font-medium text-body">
-                              {title}
-                            </p>
-                            <p className="mt-0.5 text-[11.5px] text-muted tabular">
-                              {investment.reference}
-                            </p>
-                          </div>
-                          <StatusBadge status={investment.status} />
-                        </div>
-                        <div className="mt-2.5 flex items-center justify-between gap-3">
-                          <Progress value={progress} className="flex-1" />
-                          <span className="shrink-0 text-[12px] font-semibold text-body tabular">
-                            {formatCurrency(investment.amount)}
-                          </span>
-                        </div>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <EmptyState
-                compact
-                icon={<TrendingUp className="size-5" aria-hidden />}
-                title="No active investments"
-                description="Browse the published plans and subscribe from your investments page."
-                action={
-                  <Link
-                    href="/dashboard/investments"
-                    className={buttonStyles({ variant: "secondary", size: "sm" })}
-                  >
-                    View plans
-                  </Link>
-                }
-              />
-            )}
-
-            {completedInvestments.length ? (
-              <p className="mt-4 border-t border-line pt-4 text-[12.5px] text-muted">
-                {completedInvestments.length} completed investment
-                {completedInvestments.length === 1 ? "" : "s"} ·{" "}
-                <span className="font-semibold text-accent-strong tabular">
-                  {formatCurrency(summary?.realized_returns ?? 0)}
-                </span>{" "}
-                realised
-              </p>
-            ) : null}
-          </CardContent>
-        </Card>
       </div>
 
-      {/* Transactions + notifications */}
-      <div className="mt-6 grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent transactions</CardTitle>
-            <Link
-              href="/dashboard/transactions"
-              className="text-[12.5px] font-medium text-brand hover:text-brand-strong"
-            >
-              View all
-            </Link>
-          </CardHeader>
-          <CardContent className="p-0">
-            {transactions.rows.length ? (
-              <ul className="divide-y divide-line">
-                {transactions.rows.map((transaction) => (
-                  <li
-                    key={transaction.id}
-                    className="flex items-center gap-3.5 px-5 py-3.5 transition-colors hover:bg-surface-2"
-                  >
-                    <span
-                      className={
-                        transaction.direction === "credit"
-                          ? "flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-accent-strong"
-                          : "flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-muted"
-                      }
-                    >
-                      {transaction.direction === "credit" ? (
-                        <ArrowDownLeft className="size-[17px]" aria-hidden />
-                      ) : (
-                        <ArrowUpRight className="size-[17px]" aria-hidden />
-                      )}
-                    </span>
+      {/* Recent transactions */}
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle>Recent transactions</CardTitle>
+          <Link
+            href="/dashboard/transactions"
+            className="text-[12.5px] font-medium text-brand hover:text-brand-strong"
+          >
+            View all
+          </Link>
+        </CardHeader>
+        <CardContent className="p-0">
+          {transactions.rows.length ? (
+            <TransactionsList rows={transactions.rows} variant="compact" />
+          ) : (
+            <EmptyState
+              compact
+              title="No transactions yet"
+              description="Your deposits, exchanges, investments and withdrawals will be listed here."
+            />
+          )}
+        </CardContent>
+      </Card>
 
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-medium text-body">
-                        {TREND_LABEL[transaction.type] ?? transaction.type}
-                      </p>
-                      <p className="mt-0.5 truncate text-[11.5px] text-muted">
-                        {transaction.reference} ·{" "}
-                        {formatRelative(transaction.created_at)}
-                      </p>
-                    </div>
-
-                    <div className="shrink-0 text-right">
-                      <p
-                        className={
-                          transaction.direction === "credit"
-                            ? "text-[13px] font-semibold text-accent-strong tabular"
-                            : "text-[13px] font-semibold text-body tabular"
-                        }
-                      >
-                        {transaction.direction === "credit" ? "+" : "−"}
-                        {formatCurrency(transaction.amount)}
-                      </p>
-                      <div className="mt-1">
-                        <StatusBadge status={transaction.status} />
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyState
-                compact
-                title="No transactions yet"
-                description="Your deposits, exchanges, investments and withdrawals will be listed here."
-              />
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Notifications</CardTitle>
-            <Link
-              href="/dashboard/notifications"
-              className="text-[12.5px] font-medium text-brand hover:text-brand-strong"
-            >
-              View all
-            </Link>
-          </CardHeader>
-          <CardContent>
-            {notifications.length ? (
-              <ul className="space-y-3.5">
-                {notifications.map((notification) => (
-                  <li key={notification.id} className="flex gap-3">
-                    <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-brand-strong">
-                      <Bell className="size-4" aria-hidden />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <p className="truncate text-[13px] font-medium text-body">
-                          {notification.title}
-                        </p>
-                        {!notification.read_at ? (
-                          <span className="size-1.5 shrink-0 rounded-full bg-brand" />
-                        ) : null}
-                      </div>
-                      <p className="mt-0.5 line-clamp-2 text-[12px] leading-relaxed text-muted">
-                        {notification.body}
-                      </p>
-                      <p className="mt-1 text-[11px] text-muted">
-                        {formatRelative(notification.created_at)}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyState
-                compact
-                icon={<Bell className="size-5" aria-hidden />}
-                title="Nothing to report"
-                description="Updates on your deposits, investments and withdrawals will appear here."
-              />
-            )}
-          </CardContent>
-        </Card>
-      </div>
+      {activeInvestments.length === 0 ? (
+        <div className="mt-6">
+          <Card>
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 py-5">
+              <div className="flex items-center gap-3">
+                <span className="flex size-9 items-center justify-center rounded-lg bg-surface-2 text-brand-strong">
+                  <TrendingUp className="size-4" aria-hidden />
+                </span>
+                <div>
+                  <p className="text-[13px] font-medium text-body">No active investments</p>
+                  <p className="text-[12px] text-muted">
+                    Browse the published plans and subscribe from your investments page.
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/dashboard/investments"
+                className={buttonStyles({ variant: "secondary", size: "sm" })}
+              >
+                View plans
+              </Link>
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
     </>
-  );
-}
-
-function PendingCard({
-  label,
-  count,
-  amount,
-  href,
-}: {
-  label: string;
-  count: number;
-  amount: number | null;
-  href: string;
-}) {
-  return (
-    <Link
-      href={href}
-      className="flex items-center justify-between gap-3 rounded-card border border-line bg-surface p-4 shadow-card transition-[transform,box-shadow,border-color] hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-panel"
-    >
-      <div className="min-w-0">
-        <p className="text-[12.5px] text-muted">{label}</p>
-        <p className="mt-1 text-[18px] font-semibold text-body tabular">{count}</p>
-      </div>
-      {amount !== null ? (
-        <Badge tone="warning">{formatCurrency(amount)}</Badge>
-      ) : (
-        <Badge tone="warning">in review</Badge>
-      )}
-    </Link>
   );
 }

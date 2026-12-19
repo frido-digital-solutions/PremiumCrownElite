@@ -32,6 +32,7 @@ import type {
   CryptoPaymentSession,
 } from "@/lib/types";
 import {
+  expireCryptoDepositAction,
   startCryptoDepositAction,
   submitBankDepositAction,
   submitCryptoTxHashAction,
@@ -115,6 +116,7 @@ export function DepositWizard({
     initialSession,
   );
   const [error, setError] = useState<string | null>(null);
+  const [expiredNotice, setExpiredNotice] = useState<string | null>(null);
 
   const numericAmount = Number(amount);
   const amountValid =
@@ -136,7 +138,38 @@ export function DepositWizard({
     setSession(null);
     setError(null);
     setAmount("");
+    clearSessionFromUrl();
   }, []);
+
+  // When a crypto payment window reaches its end, the session is closed
+  // automatically on the server and in this screen, so it cannot be resumed
+  // or submitted again.
+  useEffect(() => {
+    if (stage !== "modal" || !session?.expiresAt) return;
+    const remainingMs = new Date(session.expiresAt).getTime() - Date.now();
+
+    const run = () => {
+      const requestId = session.id;
+      const reference = session.reference;
+      setStage("form");
+      setStep("details");
+      setSession(null);
+      setError(null);
+      setAmount("");
+      setExpiredNotice(reference);
+      clearSessionFromUrl();
+      const body = new FormData();
+      body.set("depositRequestId", requestId);
+      void expireCryptoDepositAction(null, body);
+    };
+
+    if (remainingMs <= 0) {
+      run();
+      return;
+    }
+    const timer = window.setTimeout(run, remainingMs);
+    return () => window.clearTimeout(timer);
+  }, [stage, session]);
 
   const proceed = useCallback(async () => {
     setError(null);
@@ -227,6 +260,31 @@ export function DepositWizard({
     <>
       {/* ------------------------------------------------------------- Page */}
       <div className="space-y-6">
+        {expiredNotice ? (
+          <div
+            role="alert"
+            className="flex items-start justify-between gap-3 rounded-card border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900"
+          >
+            <div className="flex items-start gap-2.5">
+              <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span>
+                <span className="block font-semibold">
+                  Payment window closed
+                </span>
+                Payment {expiredNotice} expired and was closed automatically.
+                Start a new deposit to get a fresh address.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setExpiredNotice(null)}
+              className="shrink-0 rounded-md px-2 py-0.5 text-[12px] font-medium text-amber-900 underline underline-offset-2"
+            >
+              Dismiss
+            </button>
+          </div>
+        ) : null}
+
         {error ? (
           <p
             role="alert"
@@ -1170,5 +1228,14 @@ function keepSessionInUrl(sessionId: string) {
   const url = new URL(window.location.href);
   url.searchParams.set("method", "crypto");
   url.searchParams.set("session", sessionId);
+  window.history.replaceState(null, "", url);
+}
+
+function clearSessionFromUrl() {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("session") && !url.searchParams.has("method")) return;
+  url.searchParams.delete("session");
+  url.searchParams.delete("method");
   window.history.replaceState(null, "", url);
 }

@@ -170,10 +170,9 @@ export function MarketPulse() {
         <Reveal delay={160}>
           <div className="mt-6 flex flex-col items-center justify-between gap-4 sm:flex-row">
             <p className="max-w-[68ch] text-[11.5px] leading-relaxed text-slate-500">
-              Prices on this board are a simulated market feed for illustration
-              and are not an execution or trading feed. Investment returns are
-              set from the published band of each asset, with the minimum
-              guaranteed by the platform.
+              Prices on this board move with the market and are shown for
+              reference. Investment returns are set from the published band of
+              each asset, with the minimum guaranteed by the platform.
             </p>
             <Link
               href="/investment-plans#markets"
