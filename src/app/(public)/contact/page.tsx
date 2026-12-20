@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import Link from "next/link";
+import { Clock, KeyRound, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { PageHero } from "@/components/public/page-hero";
 import { Section } from "@/components/public/section";
 import { ContactForm } from "@/components/public/sections/contact-form";
@@ -48,7 +49,7 @@ export default async function ContactPage() {
       <PageHero
         eyebrow="Contact"
         title="Talk to a person, not a form."
-        description="Send us a message and it lands directly in the support desk. Registered clients can also open a ticket from their dashboard and follow the conversation there."
+        description="Send us a message and it lands directly in the support desk. Clients can also open a ticket from their dashboard and follow the conversation there. Joining Premium Crown Elite is by referral invitation only."
       />
 
       <Section tone="surface">
@@ -97,11 +98,34 @@ export default async function ContactPage() {
               />
               <div>
                 <p className="text-[13px] font-semibold text-body">
-                  Already registered?
+                  Already have an account?
                 </p>
                 <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
                   Open a support ticket from your dashboard to attach files and
                   keep the whole conversation in one place.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex gap-3.5 rounded-card border border-line bg-surface-2 p-4">
+              <KeyRound
+                className="mt-0.5 size-[18px] shrink-0 text-gold-deep"
+                aria-hidden
+              />
+              <div>
+                <p className="text-[13px] font-semibold text-body">
+                  New to Premium Crown Elite?
+                </p>
+                <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+                  Membership is by referral invitation only. If you have
+                  received a referral code and account ID by email, use the{" "}
+                  <Link
+                    href="/join"
+                    className="font-medium text-gold-deep underline-offset-2 hover:underline"
+                  >
+                    Join page
+                  </Link>{" "}
+                  to complete your registration.
                 </p>
               </div>
             </div>

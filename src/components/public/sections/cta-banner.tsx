@@ -4,9 +4,9 @@ import { buttonStyles } from "@/components/ui/button-styles";
 
 export function CtaBanner({
   title = "Ready to put your capital to work?",
-  description = "Open an account to access investment plans, multi-rail deposits, gift card exchange and withdrawals — all in one place, with every movement recorded.",
-  primaryLabel = "Create an account",
-  primaryHref = "/register",
+  description = "Premium Crown Elite is invitation only. Use the referral code and account ID from your invitation email to open your account, then access investment plans, multi-rail deposits, gift card exchange and withdrawals in one place.",
+  primaryLabel = "Join with a referral code",
+  primaryHref = "/join",
   secondaryLabel = "Talk to our team",
   secondaryHref = "/contact",
 }: {
@@ -45,7 +45,7 @@ export function CtaBanner({
         <div className="mx-auto max-w-[760px] text-center">
           <p className="inline-flex items-center gap-2.5 rounded-full border border-gold/35 bg-white/60 px-4 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.24em] text-gold-deep backdrop-blur">
             <span className="size-1.5 rotate-45 bg-gold" aria-hidden />
-            Start today
+            By invitation only
           </p>
 
           <h2 className="mt-6 font-display text-[38px] font-medium leading-[1.02] tracking-[-0.015em] text-ink text-balance sm:text-[54px] lg:text-[64px]">

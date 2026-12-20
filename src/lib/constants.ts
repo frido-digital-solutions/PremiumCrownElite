@@ -117,7 +117,7 @@ export const BUCKET_LABELS: Record<string, string> = {
 };
 
 export const PUBLIC_STAT_EXAMPLES = [
-  { label: "Active accounts", value: "0", hint: "Registered clients" },
+  { label: "Active accounts", value: "0", hint: "Joined clients" },
   { label: "Published plans", value: "0", hint: "Available products" },
   { label: "Support response", value: "—", hint: "Average first reply" },
 ];

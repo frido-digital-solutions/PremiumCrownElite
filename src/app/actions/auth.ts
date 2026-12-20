@@ -8,6 +8,7 @@ import { actionFail, actionOk, runAction, type ActionResult } from "@/lib/api";
 import {
   changePasswordSchema,
   forgotPasswordSchema,
+  invitationLookupSchema,
   loginSchema,
   parseWith,
   registerSchema,
@@ -17,6 +18,80 @@ import { sendTemplatedEmail } from "@/lib/email/send";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generateAuthLink, findExistingAccount } from "@/lib/services/auth-links";
 import { appUrl, requestOrigin } from "@/lib/services/origin";
+import {
+  claimInvitation,
+  emailHasAccount,
+  lookupInvitation,
+  sendAccountReadyEmail,
+} from "@/lib/services/referral-codes";
+import {
+  REFERRAL_MESSAGES,
+  splitFullName,
+  type VerifiedInvitation,
+} from "@/lib/referral";
+
+/* -------------------------------------------------------------------------- */
+/* Invitation lookup (Join page)                                               */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Verifies a referral code and account ID pair before the registration form
+ * is shown. Returns the invited name and email, read-only, so the customer
+ * never types them again.
+ */
+export async function validateInvitationAction(
+  _prev: ActionResult<VerifiedInvitation> | null,
+  formData: FormData,
+): Promise<ActionResult<VerifiedInvitation>> {
+  return runAction(async () => {
+    const parsed = parseWith(invitationLookupSchema, {
+      code: formData.get("code"),
+      accountId: formData.get("accountId"),
+    });
+
+    if (!parsed.success) {
+      return actionFail(
+        "Enter the referral code and account ID from your invitation email.",
+        parsed.errors,
+      );
+    }
+
+    const lookup = await lookupInvitation(parsed.data.code, parsed.data.accountId);
+
+    if (lookup.status === "invalid") {
+      return actionFail(REFERRAL_MESSAGES.invalid, {
+        code: [REFERRAL_MESSAGES.invalid],
+      });
+    }
+
+    if (lookup.status === "used") {
+      return actionFail(REFERRAL_MESSAGES.used);
+    }
+
+    if (lookup.status === "revoked") {
+      return actionFail(REFERRAL_MESSAGES.revoked);
+    }
+
+    const invitation = lookup.invitation;
+
+    if (await emailHasAccount(invitation.email)) {
+      return actionFail(REFERRAL_MESSAGES.existingAccount);
+    }
+
+    const { firstName, lastName } = splitFullName(invitation.fullName);
+
+    return actionOk(
+      "Invitation verified. Complete the form below to finish your registration.",
+      {
+        code: invitation.code,
+        accountId: invitation.accountId,
+        email: invitation.email.trim().toLowerCase(),
+        firstName,
+        lastName,
+      },
+    );
+  });
+}
 
 /* -------------------------------------------------------------------------- */
 /* Register                                                                    */
@@ -35,6 +110,8 @@ export async function registerAction(
       country: formData.get("country"),
       password: formData.get("password"),
       confirmPassword: formData.get("confirmPassword"),
+      referralCode: formData.get("referralCode"),
+      accountId: formData.get("accountId"),
       acceptTerms: formData.get("acceptTerms") === "on",
     });
 
@@ -42,63 +119,140 @@ export async function registerAction(
       return actionFail("Please correct the highlighted fields.", parsed.errors);
     }
 
-    const { firstName, lastName, email, phone, country, password } = parsed.data;
+    const {
+      firstName,
+      lastName,
+      email,
+      phone,
+      country,
+      password,
+      referralCode,
+      accountId,
+    } = parsed.data;
     const origin = await requestOrigin();
+
+    // The invitation is re-checked here even though the join page already
+    // verified it. Nothing the browser sends is trusted on its own.
+    const lookup = await lookupInvitation(referralCode, accountId);
+
+    if (lookup.status === "invalid") {
+      return actionFail(REFERRAL_MESSAGES.invalid, {
+        referralCode: [REFERRAL_MESSAGES.invalid],
+      });
+    }
+    if (lookup.status === "used") {
+      return actionFail(REFERRAL_MESSAGES.used, {
+        referralCode: [REFERRAL_MESSAGES.used],
+      });
+    }
+    if (lookup.status === "revoked") {
+      return actionFail(REFERRAL_MESSAGES.revoked, {
+        referralCode: [REFERRAL_MESSAGES.revoked],
+      });
+    }
+
+    const invitation = lookup.invitation;
+
+    // The registration email is locked to the invitation. Even if someone
+    // edits the submitted form, it has to match the invited address.
+    if (invitation.email.trim().toLowerCase() !== email.trim().toLowerCase()) {
+      return actionFail(REFERRAL_MESSAGES.emailMismatch, {
+        email: [REFERRAL_MESSAGES.emailMismatch],
+      });
+    }
+
+    if (await emailHasAccount(invitation.email)) {
+      return actionFail(REFERRAL_MESSAGES.existingAccount, {
+        email: [REFERRAL_MESSAGES.existingAccount],
+      });
+    }
+
     const admin = createAdminClient();
 
-    // The account is created through the service role so that Supabase never
-    // sends its own confirmation email. Verification is handled entirely by
-    // the platform: we mint a first-party link and deliver it through Brevo.
-    const { error } = await admin.auth.admin.createUser({
-      email,
+    // The invited person already proved control of this address by opening
+    // the invitation email and the secret code pair it contains, so the
+    // address is confirmed at creation. No second verification step is needed.
+    const { data: created, error } = await admin.auth.admin.createUser({
+      email: invitation.email.trim().toLowerCase(),
       password,
-      email_confirm: false,
+      email_confirm: true,
       user_metadata: {
         first_name: firstName,
         last_name: lastName,
         phone,
         country,
+        referral_code: invitation.code,
       },
     });
 
-    if (error) {
-      const message = error.message.toLowerCase();
+    if (error || !created?.user) {
+      const message = (error?.message ?? "").toLowerCase();
       if (
         message.includes("already registered") ||
         message.includes("already been registered") ||
         message.includes("duplicate")
       ) {
-        return actionFail(
-          "An account already exists for this email. Try signing in instead.",
-          { email: ["An account already exists for this email"] },
-        );
+        return actionFail(REFERRAL_MESSAGES.existingAccount, {
+          email: [REFERRAL_MESSAGES.existingAccount],
+        });
       }
-      return actionFail(error.message);
-    }
-
-    const link = await generateAuthLink("signup", email, {
-      next: "/onboarding",
-      password,
-    });
-
-    if (!link) {
+      console.error("[auth] user creation failed:", error?.message);
       return actionFail(
-        "We could not prepare your verification email. Please try again in a moment.",
+        "We could not create your account just now. Please try again in a moment.",
       );
     }
 
-    await sendTemplatedEmail({
-      key: "welcome",
-      to: email,
-      name: firstName,
-      vars: {
-        verify_link: `${origin}${link.path}`,
-        date: new Date().toLocaleString("en-US"),
-      },
+    const userId = created.user.id;
+
+    // Atomically redeem the invitation. Only one registration can ever win.
+    const claimed = await claimInvitation({
+      code: invitation.code,
+      accountId: invitation.accountId,
+      userId,
+      email: invitation.email,
     });
 
+    if (!claimed) {
+      // Roll back the account so the invited person is not left with an
+      // unusable login and an invitation that no longer works.
+      await admin.auth.admin.deleteUser(userId).catch(() => undefined);
+
+      const after = await lookupInvitation(referralCode, accountId);
+      if (after.status === "used") {
+        return actionFail(REFERRAL_MESSAGES.used, {
+          referralCode: [REFERRAL_MESSAGES.used],
+        });
+      }
+      return actionFail(REFERRAL_MESSAGES.unavailable, {
+        referralCode: [REFERRAL_MESSAGES.unavailable],
+      });
+    }
+
+    // The trigger created the profile as pending verification; the email is
+    // confirmed, so the account can be active straight away.
+    await admin
+      .from("profiles")
+      .update({ status: "active", updated_at: new Date().toISOString() })
+      .eq("id", userId)
+      .eq("status", "pending_verification");
+
+    const fullName = `${firstName} ${lastName}`.trim();
+    const signInLink = await appUrl("/login");
+
+    const sent = await sendAccountReadyEmail({
+      email: invitation.email.trim().toLowerCase(),
+      firstName,
+      fullName,
+      accountId: invitation.accountId,
+      signInLink,
+    });
+
+    if (!sent) {
+      console.error("[auth] account-ready email failed for", invitation.email);
+    }
+
     return actionOk(
-      "Your account is ready. We have sent a verification link to your inbox — open it to activate your account and finish setting up your profile.",
+      `Your account is ready. We have sent your account confirmation to ${invitation.email.trim().toLowerCase()}. You can sign in now with your email address and password.`,
     );
   });
 }
@@ -226,7 +380,7 @@ export async function forgotPasswordAction(
     // platform should be sending.
     if (!account) {
       return actionFail(
-        "We could not find an account with that address. Please check the spelling, or create an account.",
+        "We could not find an account with that address. Please check the spelling. Joining is by referral invitation only — if you have an invitation, use the Join page. If you need help, contact our client desk.",
       );
     }
 

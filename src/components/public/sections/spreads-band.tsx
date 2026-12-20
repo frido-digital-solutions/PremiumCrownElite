@@ -72,10 +72,10 @@ export function SpreadsBand() {
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link
-                href="/register"
+                href="/join"
                 className="inline-flex items-center gap-2 rounded-full bg-gold px-6 py-3 text-[13.5px] font-medium text-ink transition-colors hover:bg-gold-soft"
               >
-                Open an account
+                Join by invitation
                 <ArrowRight className="size-4" aria-hidden />
               </Link>
               <Link

@@ -120,7 +120,7 @@ export default async function InvestmentPlansPage() {
                 </dl>
 
                 <Link
-                  href="/register"
+                  href="/join"
                   className="mt-4 inline-flex items-center justify-center rounded-full bg-ink px-4 py-2.5 text-[12.5px] font-medium text-white transition-colors hover:bg-[#16233a]"
                 >
                   Invest in {asset.symbol}
@@ -163,7 +163,7 @@ export default async function InvestmentPlansPage() {
 
       <CtaBanner
         title="Found the right plan?"
-        description="Open an account to subscribe, then track the full life of every investment from allocation to settlement."
+        description="Joining is by referral invitation only. Once you have joined, subscribe in a few steps and track the full life of every investment from allocation to settlement."
       />
     </>
   );

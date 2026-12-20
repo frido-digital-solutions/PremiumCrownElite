@@ -181,9 +181,9 @@ export default async function AdminReportsPage({
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>New registrations</CardTitle>
+            <CardTitle>New clients</CardTitle>
             <p className="text-[12.5px] text-muted">
-              Accounts created each month.
+              Client accounts created each month by referral invitation.
             </p>
           </CardHeader>
           <CardContent>

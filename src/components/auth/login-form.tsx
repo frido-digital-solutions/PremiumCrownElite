@@ -2,12 +2,29 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  KeyRound,
+  LifeBuoy,
+  Mail,
+  MessageCircle,
+} from "lucide-react";
 import { loginAction, resendVerificationAction } from "@/app/actions/auth";
-import { ActionFeedback, FieldErrorText, SubmitButton } from "@/components/auth/form-parts";
+import {
+  ActionFeedback,
+  FieldErrorText,
+  SubmitButton,
+} from "@/components/auth/form-parts";
 import { Field, Input } from "@/components/ui/input";
 
-export function LoginForm({ passwordReset = false }: { passwordReset?: boolean }) {
+export function LoginForm({
+  passwordReset = false,
+  supportEmail = "",
+}: {
+  passwordReset?: boolean;
+  supportEmail?: string;
+}) {
   const [state, formAction] = useActionState(loginAction, null);
 
   // The fields are controlled so a failed sign-in never wipes what the
@@ -16,14 +33,23 @@ export function LoginForm({ passwordReset = false }: { passwordReset?: boolean }
   const [password, setPassword] = useState("");
 
   const errors = state?.success === false ? state.fieldErrors : undefined;
+  const mailtoHref = supportEmail
+    ? `mailto:${supportEmail}?subject=${encodeURIComponent(
+        "Sign-in help — Premium Crown Elite",
+      )}`
+    : "/contact";
 
   return (
     <div>
       <div className="mb-7">
-        <h1 className="text-[26px] font-semibold tracking-tight text-body">
+        <p className="mb-3 inline-flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.24em] text-gold-deep">
+          <span className="size-1.5 rotate-45 bg-gold" aria-hidden />
+          Client access
+        </p>
+        <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-body">
           Welcome back
         </h1>
-        <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted">
+        <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
           Sign in to manage your balances, investments and requests.
         </p>
       </div>
@@ -76,30 +102,90 @@ export function LoginForm({ passwordReset = false }: { passwordReset?: boolean }
           <FieldErrorText errors={errors} name="password" />
         </Field>
 
-        <div className="flex items-center justify-between pt-0.5">
+        <div className="flex items-center justify-end pt-0.5">
           <Link
             href="/forgot-password"
-            className="text-[13px] font-medium text-brand hover:underline"
+            className="text-[12.5px] font-medium text-gold-deep transition-colors hover:text-gold"
           >
             Forgot password?
           </Link>
         </div>
 
-        <SubmitButton pendingLabel="Signing in…">Sign in</SubmitButton>
+        <SubmitButton pendingLabel="Signing in…">
+          <span className="inline-flex items-center gap-2">
+            Sign in
+            <ArrowRight className="size-4" aria-hidden />
+          </span>
+        </SubmitButton>
       </form>
 
-      <p className="mt-6 text-center text-[13px] text-muted">
-        Don&apos;t have an account?{" "}
-        <Link
-          href="/register"
-          className="font-medium text-brand hover:underline"
-        >
-          Create one
-        </Link>
-      </p>
+      {/* Invitation-only join prompt */}
+      <div className="mt-6 rounded-card border border-line bg-surface-2 p-4">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-ink text-gold-soft">
+            <KeyRound className="size-4" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold text-body">
+              New to Premium Crown Elite?
+            </p>
+            <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">
+              Joining is by referral invitation only. Use the referral code and
+              account ID from your invitation email to open your registration.
+            </p>
+            <Link
+              href="/join"
+              className="mt-2 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-gold-deep transition-colors hover:text-gold"
+            >
+              Join with a referral code
+              <ArrowRight className="size-3.5" aria-hidden />
+            </Link>
+          </div>
+        </div>
+      </div>
 
-      <div className="mt-8 border-t border-line pt-6">
-        <ResendVerification />
+      {/* Login help */}
+      <div className="mt-5 rounded-card border border-line bg-surface p-4">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-strong">
+            <LifeBuoy className="size-4" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-semibold text-body">
+              Having trouble logging in?
+            </p>
+            <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">
+              Our client desk can help with access, verification or a forgotten
+              password.
+            </p>
+
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <a
+                href={mailtoHref}
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-3.5 text-[12.5px] font-medium text-white transition-colors hover:bg-[#16233a]"
+              >
+                <Mail className="size-3.5 text-gold-soft" aria-hidden />
+                Email our desk
+              </a>
+              <Link
+                href="/contact"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-[12.5px] font-medium text-body transition-colors hover:border-brand/50 hover:bg-surface-2"
+              >
+                <MessageCircle className="size-3.5 text-gold-deep" aria-hidden />
+                Contact us
+              </Link>
+            </div>
+
+            <p className="mt-3 text-[11.5px] leading-relaxed text-muted">
+              You can also choose whether to email our desk directly or open
+              the contact page and send us a message.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-4 border-t border-line pt-4">
+          <ResendVerification />
+        </div>
       </div>
     </div>
   );

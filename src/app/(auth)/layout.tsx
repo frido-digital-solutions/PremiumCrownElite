@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ShieldCheck, TrendingUp, Wallet } from "lucide-react";
+import { KeyRound, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
 import { APP_NAME } from "@/lib/env";
 import { BrandLockup } from "@/components/brand/brand-lockup";
 
@@ -24,11 +24,16 @@ export default function AuthLayout({
         </div>
 
         <div className="relative z-10 max-w-md">
+          <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/10 px-4 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.24em] text-gold-soft">
+            <KeyRound className="size-3.5" aria-hidden />
+            Invitation only
+          </p>
           <h2 className="font-display text-[34px] leading-[1.18] font-light tracking-tight text-white">
             One account for every part of your financial life.
           </h2>
           <p className="mt-4 text-[14px] leading-relaxed text-slate-400">
-            Investment products with published terms, multi-rail deposits, and a
+            Membership is by referral invitation. Once invited, you get
+            investment products with published terms, multi-rail deposits, and a
             ledger that shows exactly where your money sits.
           </p>
 

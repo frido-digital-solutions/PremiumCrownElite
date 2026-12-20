@@ -192,14 +192,16 @@ export default async function InvestmentPlanDetailPage({
               </div>
 
               <Link
-                href="/register"
+                href="/join"
                 className="mt-6 flex h-11 w-full items-center justify-center rounded-[10px] bg-brand text-sm font-medium text-ink shadow-brand transition-colors hover:bg-brand-strong"
               >
-                Open an account to invest
+                Join with a referral code
               </Link>
               <p className="mt-3 text-center text-[11.5px] leading-relaxed text-muted">
-                Existing clients can subscribe from the investment section of
-                their dashboard.
+                Premium Crown Elite is invitation only. Use the referral code
+                and account ID from your invitation email to open your
+                account. Existing clients can subscribe from the investment
+                section of their dashboard.
               </p>
             </div>
           </aside>

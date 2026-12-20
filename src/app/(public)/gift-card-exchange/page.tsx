@@ -175,7 +175,7 @@ export default async function GiftCardExchangePage() {
 
       <CtaBanner
         title="Ready to exchange a card?"
-        description="Open an account, submit your card details and photographs, and follow the review from your dashboard."
+        description="Joining is by referral invitation only. Once you have joined, submit your card details and photographs, and follow the review from your dashboard."
       />
     </>
   );

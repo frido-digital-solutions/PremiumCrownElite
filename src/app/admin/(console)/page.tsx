@@ -158,7 +158,7 @@ export default async function AdminDashboardPage() {
 
   const stats = [
     {
-      label: "Registered users",
+      label: "Joined users",
       value: (usersCount.count ?? 0).toLocaleString("en-US"),
       hint: `${verifiedCount.count ?? 0} verified`,
       icon: <Users className="size-[18px]" aria-hidden />,
@@ -297,7 +297,7 @@ export default async function AdminDashboardPage() {
         <Card>
           <CardHeader>
             <div>
-              <CardTitle>New registrations</CardTitle>
+              <CardTitle>New clients</CardTitle>
               <p className="mt-0.5 text-[12.5px] text-muted">
                 Accounts created over the last fourteen days.
               </p>
@@ -413,7 +413,7 @@ export default async function AdminDashboardPage() {
         <div className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle>Recent registrations</CardTitle>
+              <CardTitle>Recently joined</CardTitle>
               <Link
                 href="/admin/users"
                 className="text-[12.5px] font-medium text-brand hover:text-brand-strong"
@@ -442,7 +442,7 @@ export default async function AdminDashboardPage() {
               ) : (
                 <EmptyState
                   compact
-                  title="No new registrations"
+                  title="No new clients"
                   description="New accounts will appear here."
                 />
               )}

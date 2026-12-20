@@ -38,7 +38,10 @@ export const ADMIN_NAV: {
   },
   {
     group: "Users",
-    items: [{ href: "/admin/users", label: "All users", icon: Users }],
+    items: [
+      { href: "/admin/users", label: "All users", icon: Users },
+      { href: "/admin/referral-codes", label: "Referral codes", icon: KeyRound },
+    ],
   },
   {
     group: "Financial operations",

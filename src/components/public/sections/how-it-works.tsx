@@ -9,8 +9,8 @@ import { Reveal } from "@/components/public/landing/reveal";
 const STEPS = [
   {
     icon: UserPlus,
-    title: "Create your account",
-    body: "Register with your name, email, phone number and country. Confirm your email and complete your profile.",
+    title: "Join with your invitation",
+    body: "Use the referral code and account ID from your invitation email. Your name and email are already filled in; choose a password and complete your profile.",
   },
   {
     icon: Compass,

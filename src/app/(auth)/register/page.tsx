@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
-import { RegisterForm } from "@/components/auth/register-form";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Create an account",
-  description: "Open a Premium Crown Elite account to invest, deposit and withdraw.",
-};
-
+// Registration is invitation only. Old links land on the join page.
 export default function RegisterPage() {
-  return <RegisterForm />;
+  redirect("/join");
 }

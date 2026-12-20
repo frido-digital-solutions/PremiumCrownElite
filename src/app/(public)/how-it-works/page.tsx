@@ -7,7 +7,7 @@ import { CtaBanner } from "@/components/public/sections/cta-banner";
 export const metadata: Metadata = {
   title: "How It Works",
   description:
-    "The seven step journey from creating your account to tracking a completed transaction.",
+    "The seven step journey from your referral invitation to tracking a completed transaction.",
   alternates: { canonical: "/how-it-works" },
 };
 
@@ -23,7 +23,7 @@ export default function HowItWorksPage() {
       <Section tone="surface">
         <SectionHeading
           eyebrow="Seven steps"
-          title="From sign-up to settlement."
+          title="From invitation to settlement."
           description="Nothing is credited to your balance until the relevant verification step has been completed."
         />
         <HowItWorks />

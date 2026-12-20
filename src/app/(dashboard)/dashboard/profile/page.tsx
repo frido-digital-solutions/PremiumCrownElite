@@ -63,7 +63,7 @@ export default async function ProfilePage() {
                     value: profile.status.replace(/_/g, " "),
                     capitalize: true,
                   },
-                  { label: "Registered", value: formatDate(profile.created_at) },
+                  { label: "Joined", value: formatDate(profile.created_at) },
                   {
                     label: "Last sign in",
                     value: profile.last_login_at

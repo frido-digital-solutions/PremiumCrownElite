@@ -65,13 +65,20 @@ export default async function LandingPage() {
     getFaqs(),
     getPartnerships(),
     getMarketAssets(),
-    getPublicSetting<string>("hero_cta_primary", "Create an account"),
+    getPublicSetting<string>("hero_cta_primary", "Join with a referral code"),
     getPublicSetting<string>("hero_cta_secondary", "Explore investment plans"),
     getPublicSetting<string>("company_about", ""),
     getPublicSetting<string>("company_mission", ""),
     getPublicSetting<string>("house_stat_deposited", DEFAULT_STAT_DEPOSITED),
     getPublicSetting<string>("house_stat_investors", DEFAULT_STAT_INVESTORS),
   ]);
+
+  // Older installations stored the direct-registration label. Show the
+  // invitation wording instead of a call to action that no longer exists.
+  const heroCtaLabel =
+    !heroCtaPrimary || heroCtaPrimary.trim().toLowerCase() === "create an account"
+      ? "Join with a referral code"
+      : heroCtaPrimary;
 
   const heroSlides: HeroSlide[] = services
     .map((service) => ({
@@ -96,7 +103,7 @@ export default async function LandingPage() {
   return (
     <>
       <Hero
-        ctaPrimary={heroCtaPrimary}
+        ctaPrimary={heroCtaLabel}
         ctaSecondary={heroCtaSecondary}
         slides={heroSlides}
       />
@@ -159,7 +166,7 @@ export default async function LandingPage() {
       <Section tone="canvas" className="pt-0 sm:pt-0 lg:pt-0">
         <SectionHeading
           eyebrow="How it works"
-          title="From sign-up to settlement, in four clear steps."
+          title="From invitation to settlement, in four clear steps."
           description="The same journey every time, whether you are funding the account, exchanging a gift card or opening an investment."
         />
         <HowItWorks />

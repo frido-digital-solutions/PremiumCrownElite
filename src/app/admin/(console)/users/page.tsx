@@ -11,7 +11,7 @@ import { formatDate, formatRelative } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Users",
-  description: "Every registered account, with verification and status.",
+  description: "Every client account, with verification and status.",
 };
 
 export default async function AdminUsersPage({
@@ -69,7 +69,7 @@ export default async function AdminUsersPage({
       <PageHeader
         eyebrow="Users"
         title="All users"
-        description="Search by name, email or account number. Open an account to review balances, transactions, investments and requests."
+        description="Every client joins by referral invitation. Search by name, email or account number, then open an account to review balances, transactions, investments and requests."
       />
 
       <AdminFilters
@@ -105,7 +105,7 @@ export default async function AdminUsersPage({
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-line bg-surface-2">
-                    {["User", "Contact", "Status", "Verification", "Registered", "Last sign in"].map(
+                    {["User", "Contact", "Status", "Verification", "Joined", "Last sign in"].map(
                       (header) => (
                         <th
                           key={header}

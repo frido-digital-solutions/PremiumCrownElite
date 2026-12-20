@@ -149,7 +149,7 @@ export function Hero({
 
         <div className="mt-9 flex flex-col items-center gap-3 sm:flex-row">
           <Link
-            href="/register"
+            href="/join"
             className={buttonStyles({
               variant: "primary",
               size: "lg",

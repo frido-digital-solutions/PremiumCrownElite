@@ -42,6 +42,7 @@ export async function updateSession(request: NextRequest) {
   const isOnboarding = pathname.startsWith("/onboarding");
   const isAccountArea =
     pathname.startsWith("/login") ||
+    pathname.startsWith("/join") ||
     pathname.startsWith("/register") ||
     pathname.startsWith("/forgot-password") ||
     pathname.startsWith("/reset-password") ||

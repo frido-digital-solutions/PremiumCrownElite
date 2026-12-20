@@ -50,7 +50,7 @@ function setupLabel(options: Option[], value: string | null | undefined) {
 
 export const metadata: Metadata = {
   title: "User details",
-  description: "Full account record for a registered customer.",
+  description: "Full account record for a Premium Crown Elite client.",
 };
 
 export default async function AdminUserDetailPage({
@@ -375,7 +375,7 @@ export default async function AdminUserDetailPage({
               <dl className="space-y-2.5 text-[12.5px]">
                 {[
                   { label: "Account number", value: profile.account_number },
-                  { label: "Registered", value: formatDate(profile.created_at) },
+                  { label: "Joined", value: formatDate(profile.created_at) },
                   {
                     label: "Last sign in",
                     value: profile.last_login_at

@@ -38,6 +38,8 @@ const CANVAS = "#F1F5F9";
 const SERIF = "Georgia, 'Times New Roman', Times, serif";
 const SANS =
   "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif";
+const MONO =
+  "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', 'Courier New', monospace";
 
 /* -------------------------------------------------------------------------- */
 /* Helpers                                                                      */
@@ -94,11 +96,50 @@ function esc(value: string) {
   return escapeHtml(String(value ?? ""));
 }
 
+interface CredentialRow {
+  label: string;
+  value: string;
+  mono?: boolean;
+  emphasis?: boolean;
+}
+
+interface CredentialCard {
+  title: string;
+  rows: CredentialRow[];
+}
+
+/**
+ * A bordered card inside the message body that presents the referral code and
+ * account ID like a private invitation slip.
+ */
+function credentialCardHtml(card: CredentialCard) {
+  const rows = card.rows
+    .map((row, index) => {
+      const isLast = index === card.rows.length - 1;
+      return `
+                <tr>
+                  <td style="padding:${index === 0 ? "20" : "14"}px 24px 0 24px;font-family:${SANS};font-size:10.5px;line-height:1.4;font-weight:700;color:${MUTED};letter-spacing:0.16em;text-transform:uppercase;">${esc(row.label)}</td>
+                </tr>
+                <tr>
+                  <td style="padding:6px 24px ${isLast ? "22" : "14"}px 24px;border-bottom:${isLast ? "none" : `1px solid ${LINE}`};font-family:${row.mono ? MONO : SANS};font-size:${row.emphasis ? "20px" : "15px"};line-height:1.45;font-weight:${row.emphasis ? "700" : "600"};color:${INK};letter-spacing:${row.mono ? "0.07em" : "0"};">${esc(row.value)}</td>
+                </tr>`;
+    })
+    .join("");
+
+  return `
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 26px 0;border:1px solid ${LINE};border-radius:12px;border-collapse:separate;background:#FFFFFF;">
+                <tr>
+                  <td style="background:${INK};border-radius:12px 12px 0 0;padding:13px 24px;font-family:${SANS};font-size:10.5px;line-height:1.4;font-weight:700;color:${GOLD_SOFT};letter-spacing:0.2em;text-transform:uppercase;">${esc(card.title)}</td>
+                </tr>${rows}
+              </table>`;
+}
+
 interface LayoutOptions {
   eyebrow?: string;
   heading: string;
   intro?: string;
   paragraph?: string;
+  credentialCard?: CredentialCard;
   reference?: string;
   rows?: { label: string; value: string }[];
   cta?: { label: string; url: string };
@@ -188,6 +229,10 @@ function layout(options: LayoutOptions): string {
     ? `<p style="margin:0 0 20px 0;font-family:${SANS};font-size:15px;line-height:1.7;color:${TEXT};">${esc(options.paragraph)}</p>`
     : "";
 
+  const credentialHtml = options.credentialCard
+    ? credentialCardHtml(options.credentialCard)
+    : "";
+
   const footerNoteHtml = options.footerNote
     ? `<p style="margin:24px 0 0 0;font-family:${SANS};font-size:12px;line-height:1.6;color:${FAINT};">${esc(options.footerNote)}</p>`
     : "";
@@ -240,6 +285,7 @@ function layout(options: LayoutOptions): string {
             ${referenceHtml}
             ${rowsHtml}
             ${paragraphHtml}
+            ${credentialHtml}
             ${noteHtml}
             ${ctaHtml}
             ${secondaryCtaHtml}
@@ -286,6 +332,59 @@ export const EMAIL_TEMPLATES: Record<string, EmailTemplateDefinition> = {
         "Why we ask: regulatory due diligence requires us to confirm your email address and understand your financial profile before you invest.",
     }),
     text: "Welcome to Premium Crown Elite. Confirm your email address to activate your account and continue with your account setup: {{verify_link}}",
+  },
+
+  /* ----------------------------- referral ------------------------------- */
+  referral_invitation: {
+    subject: "Your invitation to Premium Crown Elite",
+    html: layout({
+      eyebrow: "Private invitation",
+      heading: "Welcome to Premium Crown Elite",
+      intro:
+        "Dear {{first_name}}, you have been personally invited to join Premium Crown Elite, a private wealth platform built for disciplined investors.",
+      paragraph:
+        "We are honoured to extend this invitation to you. Below are your account details, which you will need to complete your registration profile. Select the button below and we will verify your referral code and account ID, then open your registration form with your name and email already filled in.",
+      credentialCard: {
+        title: "Your invitation details",
+        rows: [
+          { label: "Referral code", value: "{{referral_code}}", mono: true, emphasis: true },
+          { label: "Account ID", value: "{{account_id}}", mono: true, emphasis: true },
+          { label: "Invited email", value: "{{invited_email}}" },
+        ],
+      },
+      note:
+        "This invitation is personal to you and can be used once. If the button does not open, you can enter the same referral code and account ID on the Join page, which you can reach from the sign-in page.",
+      cta: { label: "Complete your registration", url: "{{register_link}}" },
+      footerNote:
+        "For your security, never share your referral code or account ID. If you did not expect this invitation, you can safely ignore this email.",
+    }),
+    text: "Dear {{first_name}},\n\nYou have been personally invited to join Premium Crown Elite.\n\nYour invitation details:\nReferral code: {{referral_code}}\nAccount ID: {{account_id}}\nInvited email: {{invited_email}}\n\nComplete your registration here: {{register_link}}\n\nYou can also enter these details on the Join page, reachable from the sign-in page. This invitation can be used once. Never share your referral code or account ID.",
+  },
+
+  account_ready: {
+    subject: "Your Premium Crown Elite account is ready",
+    html: layout({
+      eyebrow: "Account created",
+      heading: "Your account is ready, {{first_name}}",
+      intro:
+        "Your registration is complete. Your Premium Crown Elite account is now open, and every detail is set for you to begin.",
+      paragraph:
+        "Thank you for completing your registration. Below are your account details for your records. You can sign in now with the email address and password you chose during registration.",
+      credentialCard: {
+        title: "Your account details",
+        rows: [
+          { label: "Account holder", value: "{{full_name}}" },
+          { label: "Email address", value: "{{account_email}}" },
+          { label: "Account ID", value: "{{account_id}}", mono: true },
+        ],
+      },
+      note:
+        "After you sign in, a short account setup questionnaire will open. It helps us tailor your experience to your financial goals and takes only a few minutes to complete.",
+      cta: { label: "Sign in to your account", url: "{{signin_link}}" },
+      footerNote:
+        "If you did not complete this registration, contact our private client desk straight away so we can secure the account.",
+    }),
+    text: "Dear {{first_name}},\n\nYour Premium Crown Elite account is ready.\n\nAccount holder: {{full_name}}\nEmail address: {{account_email}}\nAccount ID: {{account_id}}\n\nSign in to your account: {{signin_link}}\n\nA short account setup questionnaire will open after you sign in.",
   },
 
   email_verification: {

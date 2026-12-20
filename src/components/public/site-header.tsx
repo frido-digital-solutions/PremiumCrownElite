@@ -170,14 +170,14 @@ export function SiteHeader({
               Log in
             </Link>
             <Link
-              href="/register"
+              href="/join"
               className={buttonStyles({
                 variant: "primary",
                 size: "md",
                 className: "!h-10 !rounded-full !px-5",
               })}
             >
-              Get started
+              Join by invitation
             </Link>
           </div>
 
@@ -271,7 +271,7 @@ export function SiteHeader({
               Sign in
             </Link>
             <Link
-              href="/register"
+              href="/join"
               onClick={() => setMenuOpen(false)}
               className={buttonStyles({
                 variant: "primary",
@@ -279,7 +279,7 @@ export function SiteHeader({
                 className: "w-full !rounded-full",
               })}
             >
-              Create account
+              Join by invitation
             </Link>
           </div>
         </div>

@@ -37,7 +37,9 @@ export function AnnouncementBar({ announcement }: { announcement?: Announcement 
               href={announcement.link}
               className="ml-2 inline-flex items-center gap-1 font-medium text-gold-soft underline-offset-4 hover:underline"
             >
-              {announcement.link === "/register" ? "Open an account" : "Learn more"}
+              {announcement.link === "/join" || announcement.link === "/register"
+                ? "Join with a referral code"
+                : "Learn more"}
               <ArrowRight className="size-3.5" aria-hidden />
             </Link>
           ) : null}

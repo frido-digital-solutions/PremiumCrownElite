@@ -97,7 +97,7 @@ export function TrustStats({
 
           <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row">
             <Link
-              href="/register"
+              href="/join"
               className={buttonStyles({
                 variant: "primary",
                 size: "lg",

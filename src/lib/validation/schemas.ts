@@ -88,6 +88,29 @@ export const onboardingSchema = z
 /* Authentication                                                              */
 /* -------------------------------------------------------------------------- */
 
+/** A referral code: letters, digits and hyphens, stored uppercase. */
+export const referralCodeSchema = z
+  .string()
+  .trim()
+  .min(4, "Enter your referral code")
+  .max(32, "That referral code is too long")
+  .regex(/^[A-Za-z0-9-]+$/, "Use letters, numbers and hyphens only")
+  .transform((value) => value.toUpperCase());
+
+/** The account ID paired with a referral code. */
+export const referralAccountIdSchema = z
+  .string()
+  .trim()
+  .min(4, "Enter your account ID")
+  .max(32, "That account ID is too long")
+  .regex(/^[A-Za-z0-9-]+$/, "Use letters, numbers and hyphens only")
+  .transform((value) => value.toUpperCase());
+
+export const invitationLookupSchema = z.object({
+  code: referralCodeSchema,
+  accountId: referralAccountIdSchema,
+});
+
 export const registerSchema = z
   .object({
     firstName: z.string().trim().min(1, "First name is required").max(60),
@@ -97,6 +120,8 @@ export const registerSchema = z
     country: z.string().trim().min(1, "Select your country").max(80),
     password: passwordSchema,
     confirmPassword: z.string().min(1, "Confirm your password"),
+    referralCode: referralCodeSchema,
+    accountId: referralAccountIdSchema,
     acceptTerms: z.literal(true, {
       error: "You must accept the terms to continue",
     }),
@@ -125,6 +150,16 @@ export const resetPasswordSchema = z
     message: "Passwords do not match",
     path: ["confirmPassword"],
   });
+
+export const referralInvitationSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(2, "Enter the recipient's full name")
+    .max(120, "That name is too long"),
+  email: emailSchema,
+  note: z.string().trim().max(300, "Keep the note under 300 characters").optional(),
+});
 
 export const adminLoginSchema = z.object({
   email: emailSchema,

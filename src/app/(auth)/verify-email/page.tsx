@@ -34,7 +34,7 @@ export default function VerifyEmailPage({
           <p className="font-medium text-body">Can&apos;t find the email?</p>
           <ul className="list-disc space-y-1.5 pl-4">
             <li>Check your spam or junk folder.</li>
-            <li>Confirm you entered the same address you registered with.</li>
+            <li>Confirm this is the same address you used to join.</li>
             <li>
               Request a new link from the sign-in page — it only takes a moment.
             </li>

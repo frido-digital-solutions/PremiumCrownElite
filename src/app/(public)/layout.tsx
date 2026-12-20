@@ -37,8 +37,8 @@ export default async function PublicLayout({
       }
     : lowestMinimum
       ? {
-          title: `Start with as little as ${formatCurrency(lowestMinimum, "USD", { decimals: 0 })} — every deposit is verified before it is credited.`,
-          link: "/register",
+          title: `Joining is by referral invitation only. Invited clients can start with as little as ${formatCurrency(lowestMinimum, "USD", { decimals: 0 })}.`,
+          link: "/join",
         }
       : null;
 
