@@ -30,6 +30,18 @@ export const env = {
   get appUrl() {
     return read("NEXT_PUBLIC_APP_URL") || "http://localhost:3000";
   },
+  get resendApiKey() {
+    return read("RESEND_API_KEY");
+  },
+  get resendApiUrl() {
+    return read("RESEND_API_URL") || "https://api.resend.com/emails";
+  },
+  get resendSenderName() {
+    return read("RESEND_SENDER_NAME") || APP_NAME;
+  },
+  get resendSenderEmail() {
+    return read("RESEND_SENDER_EMAIL");
+  },
   get zeptomailApiKey() {
     return read("ZEPTOMAIL_API_KEY");
   },
@@ -44,9 +56,11 @@ export const env = {
   get zeptomailSenderEmail() {
     return read("ZEPTOMAIL_SENDER_EMAIL");
   },
-  /** ZeptoMail is primary; Brevo is kept as a fallback when its key exists. */
-  get emailProvider(): "zeptomail" | "brevo" {
-    return read("ZEPTOMAIL_API_KEY") ? "zeptomail" : "brevo";
+  /** Resend is primary (instant signup, no review). ZeptoMail then Brevo are fallbacks. */
+  get emailProvider(): "resend" | "zeptomail" | "brevo" {
+    if (read("RESEND_API_KEY")) return "resend";
+    if (read("ZEPTOMAIL_API_KEY")) return "zeptomail";
+    return "brevo";
   },
   get brevoApiKey() {
     return read("BREVO_API_KEY");
@@ -74,6 +88,9 @@ export const env = {
   },
   get trongridApiKey() {
     return read("TRONGRID_API_KEY");
+  },
+  get isResendConfigured() {
+    return Boolean(read("RESEND_API_KEY"));
   },
   get isZeptomailConfigured() {
     return Boolean(read("ZEPTOMAIL_API_KEY"));

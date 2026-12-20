@@ -9,7 +9,8 @@ ledger entry. Money only moves after a verified administrative decision or an
 on-chain confirmation; nothing is credited because a screenshot was uploaded.
 
 Every account email — verification, password reset, transactional — is sent by
-the platform through **ZeptoMail (Zoho CPaaS)**. Customers never receive a
+the platform through **Resend** (instant signup, free tier). ZeptoMail and
+Brevo remain available as fallbacks. Customers never receive a
 Supabase-branded message.
 
 ---
@@ -22,7 +23,7 @@ Supabase-branded message.
 | Styling    | Tailwind CSS 4 with a custom design system                         |
 | Components | React Server Components + client islands, Lucide icons, Recharts  |
 | Database   | Supabase (PostgreSQL, Auth, Storage, Realtime)                     |
-| Email      | ZeptoMail / Zoho CPaaS (server-only API; Brevo is a legacy fallback) |
+| Email      | Resend (server-only API; ZeptoMail and Brevo are fallbacks) |
 | Market data| CoinGecko public API (crypto, no key required)                      |
 | Hosting    | Vercel (cron jobs via `vercel.json`)                               |
 | Repo       | GitHub                                                             |
@@ -33,7 +34,7 @@ Supabase-branded message.
 
 - Node.js 20 or newer
 - A Supabase project (free tier is enough to start)
-- A ZeptoMail (Zoho CPaaS) account with a verified sending domain and a Send API key
+- A Resend account with a verified sending domain and an API key (https://resend.com/signup)
 - Git and a GitHub account
 
 ---
@@ -259,11 +260,12 @@ Nothing is deployed automatically. The steps are yours to take:
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | no | Safe in the browser |
    | `SUPABASE_SERVICE_ROLE_KEY` | **yes** | Never expose to the client |
    | `NEXT_PUBLIC_APP_URL` | no | Set to the production domain after the first deploy, then redeploy |
-   | `ZEPTOMAIL_API_KEY` | **yes** | Zoho CPaaS → Agent → SMTP/API → API tab → Send API key |
-   | `ZEPTOMAIL_API_URL` | no | Optional regional endpoint; defaults to `https://cpaas.zoho.com/v1.1/email` |
-   | `ZEPTOMAIL_SENDER_NAME` | no | `Premium Crown Elite` |
-   | `ZEPTOMAIL_SENDER_EMAIL` | no | Must be on the domain verified in ZeptoMail |
-   | `BREVO_API_KEY` / `BREVO_SENDER_NAME` / `BREVO_SENDER_EMAIL` | **yes** | Legacy fallback only; used when `ZEPTOMAIL_API_KEY` is empty |
+   | `RESEND_API_KEY` | **yes** | Resend → API Keys → Create API key |
+   | `RESEND_API_URL` | no | Optional; defaults to `https://api.resend.com/emails` |
+   | `RESEND_SENDER_NAME` | no | `Premium Crown Elite` |
+   | `RESEND_SENDER_EMAIL` | no | Must be on a domain verified in Resend |
+   | `ZEPTOMAIL_API_KEY` / `ZEPTOMAIL_SENDER_NAME` / `ZEPTOMAIL_SENDER_EMAIL` | **yes** | Fallback; used when `RESEND_API_KEY` is empty |
+   | `BREVO_API_KEY` / `BREVO_SENDER_NAME` / `BREVO_SENDER_EMAIL` | **yes** | Legacy fallback only; used when no newer key is set |
    | `ENCRYPTION_KEY` | **yes** | Must match the value the live database already uses |
    | `CRON_SECRET` | **yes** | Protects `/api/cron/*` |
    | `ADMIN_SESSION_TTL_HOURS` | no | Optional, defaults to 12 |
@@ -281,10 +283,9 @@ Nothing is deployed automatically. The steps are yours to take:
 - Confirm transactional email arrives: request a password reset from
   `/forgot-password` and check the inbox **and the spam folder**.
 
-> **Email deliverability.** `ZEPTOMAIL_SENDER_EMAIL` must be an address on the
-> domain that is added and verified in ZeptoMail (Configuration → Email).
-> A bare Gmail address is rejected by Gmail and Outlook or filed under spam,
-> so the customer never receives the link they need.
+> **Email deliverability.** `RESEND_SENDER_EMAIL` must be an address on a
+> domain verified in Resend. A bare Gmail address is rejected by Gmail and
+> Outlook or filed under spam, so the customer never receives the link they need.
 
 ---
 
@@ -397,7 +398,7 @@ src/
 │   └── admin/             Console components
 ├── lib/
 │   ├── services/          Business logic — settings, users, market data, auth links, crypto, reports
-│   ├── email/             ZeptoMail + Brevo clients, 31 premium templates, logging sender
+│   ├── email/             Resend + ZeptoMail + Brevo clients, 31 premium templates, logging sender
 │   ├── onboarding/        Account-setup question catalogue
 │   ├── supabase/          Browser, server, service-role and middleware clients
 │   ├── validation/        Zod schemas

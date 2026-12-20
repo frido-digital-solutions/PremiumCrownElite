@@ -3,6 +3,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail as sendBrevoEmail } from "./brevo";
 import { sendZeptomailEmail } from "./zeptomail";
+import { sendResendEmail } from "./resend";
 import { env } from "@/lib/env";
 import { EMAIL_TEMPLATES, renderTemplate, type TemplateVars } from "./templates";
 
@@ -105,10 +106,15 @@ export async function sendTemplatedEmail(
   const recipients = Array.isArray(input.to) ? input.to : [input.to];
   const primaryRecipient = recipients[0] ?? "";
 
-  // ZeptoMail (Zoho CPaaS) is the primary provider. Brevo stays available only
-  // as a fallback when no ZeptoMail key is configured.
+  // Resend is primary (instant signup, no review). ZeptoMail then Brevo are
+  // fallbacks, used only when the Resend key is not configured.
   const provider = env.emailProvider;
-  const deliver = provider === "zeptomail" ? sendZeptomailEmail : sendBrevoEmail;
+  const deliver =
+    provider === "resend"
+      ? sendResendEmail
+      : provider === "zeptomail"
+        ? sendZeptomailEmail
+        : sendBrevoEmail;
 
   // Log the attempt first so nothing is lost if the provider call fails.
   const { data: logRow } = await supabase
