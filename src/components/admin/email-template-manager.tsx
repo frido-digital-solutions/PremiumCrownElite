@@ -200,7 +200,7 @@ export function EmailTemplateManager({ rows }: { rows: TemplateRow[] }) {
               label="HTML body"
               htmlFor="templateHtml"
               required
-              hint="Full HTML is sent to Brevo. Keep tables inline-styled so the layout survives email clients."
+              hint="Full HTML is sent to the email provider. Keep tables inline-styled so the layout survives email clients."
             >
               <Textarea
                 id="templateHtml"

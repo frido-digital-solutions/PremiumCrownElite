@@ -9,8 +9,8 @@ ledger entry. Money only moves after a verified administrative decision or an
 on-chain confirmation; nothing is credited because a screenshot was uploaded.
 
 Every account email — verification, password reset, transactional — is sent by
-the platform through **Brevo**. Customers never receive a Supabase-branded
-message.
+the platform through **ZeptoMail (Zoho CPaaS)**. Customers never receive a
+Supabase-branded message.
 
 ---
 
@@ -22,7 +22,7 @@ message.
 | Styling    | Tailwind CSS 4 with a custom design system                         |
 | Components | React Server Components + client islands, Lucide icons, Recharts  |
 | Database   | Supabase (PostgreSQL, Auth, Storage, Realtime)                     |
-| Email      | Brevo (server-only API)                                            |
+| Email      | ZeptoMail / Zoho CPaaS (server-only API; Brevo is a legacy fallback) |
 | Market data| CoinGecko public API (crypto, no key required)                      |
 | Hosting    | Vercel (cron jobs via `vercel.json`)                               |
 | Repo       | GitHub                                                             |
@@ -33,7 +33,7 @@ message.
 
 - Node.js 20 or newer
 - A Supabase project (free tier is enough to start)
-- A Brevo account with a verified sender address (for transactional email)
+- A ZeptoMail (Zoho CPaaS) account with a verified sending domain and a Send API key
 - Git and a GitHub account
 
 ---
@@ -123,10 +123,10 @@ npm run dev
 ```
 
 Open <http://localhost:3000>. Register an account — the **welcome email from
-Brevo** carries the verification link. Open it, complete the account-setup
+ZeptoMail** carries the verification link. Open it, complete the account-setup
 wizard, and you land on the dashboard.
 
-> **Local email.** With `BREVO_API_KEY` set, messages go to the real address
+> **Local email.** With `ZEPTOMAIL_API_KEY` set, messages go to the real address
 > you entered. Without it, every send is recorded in `email_logs` with the
 > status `skipped`, and the rest of the platform still works.
 
@@ -142,7 +142,7 @@ customer.
 1. `registerAction` creates the user with the Supabase **admin API**
    (`email_confirm: false`). Supabase sends nothing.
 2. The platform mints the verification token with `admin.auth.admin.generateLink`
-   and wraps it in the Brevo **welcome** template, which links to
+   and wraps it in the ZeptoMail **welcome** template, which links to
    `/auth/confirm?token_hash=…&type=signup`.
 3. `/auth/confirm` verifies the token, then routes the customer to
    `/onboarding` if the account-setup questionnaire is incomplete, or to the
@@ -176,7 +176,7 @@ recorded by `fn_complete_onboarding` (which also sets `kyc_status = 'pending'`).
    with that address"* if it is not. The platform's own administrator should
    never be left guessing whether a customer is waiting for a link.
 2. A recovery token is minted with `admin.auth.admin.generateLink` and emailed
-   through the Brevo `password_reset` template, linking to
+   through the ZeptoMail `password_reset` template, linking to
    `/reset-password?token_hash=…`.
 3. The reset page asks for the new password, the confirmation, and an explicit
    **"I confirm this password change"** acknowledgement. The server verifies
@@ -259,9 +259,11 @@ Nothing is deployed automatically. The steps are yours to take:
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | no | Safe in the browser |
    | `SUPABASE_SERVICE_ROLE_KEY` | **yes** | Never expose to the client |
    | `NEXT_PUBLIC_APP_URL` | no | Set to the production domain after the first deploy, then redeploy |
-   | `BREVO_API_KEY` | **yes** | Brevo → SMTP & API |
-   | `BREVO_SENDER_NAME` | no | `Premium Crown Elite` |
-   | `BREVO_SENDER_EMAIL` | no | Must be a **verified** sender in Brevo |
+   | `ZEPTOMAIL_API_KEY` | **yes** | Zoho CPaaS → Agent → SMTP/API → API tab → Send API key |
+   | `ZEPTOMAIL_API_URL` | no | Optional regional endpoint; defaults to `https://cpaas.zoho.com/v1.1/email` |
+   | `ZEPTOMAIL_SENDER_NAME` | no | `Premium Crown Elite` |
+   | `ZEPTOMAIL_SENDER_EMAIL` | no | Must be on the domain verified in ZeptoMail |
+   | `BREVO_API_KEY` / `BREVO_SENDER_NAME` / `BREVO_SENDER_EMAIL` | **yes** | Legacy fallback only; used when `ZEPTOMAIL_API_KEY` is empty |
    | `ENCRYPTION_KEY` | **yes** | Must match the value the live database already uses |
    | `CRON_SECRET` | **yes** | Protects `/api/cron/*` |
    | `ADMIN_SESSION_TTL_HOURS` | no | Optional, defaults to 12 |
@@ -279,9 +281,9 @@ Nothing is deployed automatically. The steps are yours to take:
 - Confirm transactional email arrives: request a password reset from
   `/forgot-password` and check the inbox **and the spam folder**.
 
-> **Email deliverability.** `BREVO_SENDER_EMAIL` must be an address that is
-> added and verified in Brevo → Senders. A bare Gmail address that was never
-> verified is accepted by the API but silently dropped by Gmail and Outlook,
+> **Email deliverability.** `ZEPTOMAIL_SENDER_EMAIL` must be an address on the
+> domain that is added and verified in ZeptoMail (Configuration → Email).
+> A bare Gmail address is rejected by Gmail and Outlook or filed under spam,
 > so the customer never receives the link they need.
 
 ---
@@ -395,7 +397,7 @@ src/
 │   └── admin/             Console components
 ├── lib/
 │   ├── services/          Business logic — settings, users, market data, auth links, crypto, reports
-│   ├── email/             Brevo client, 31 premium templates, logging sender
+│   ├── email/             ZeptoMail + Brevo clients, 31 premium templates, logging sender
 │   ├── onboarding/        Account-setup question catalogue
 │   ├── supabase/          Browser, server, service-role and middleware clients
 │   ├── validation/        Zod schemas
@@ -492,10 +494,10 @@ npx tsc --noEmit # type check
 - [ ] Add real bank accounts and cryptocurrency addresses, or disable the rails you are not operating
 - [ ] Replace the placeholder gift card brand logos in `public/brands/` with the official assets
 - [ ] Add real partnerships and testimonials, or leave those sections empty
-- [ ] Configure the Brevo sender name and address, and verify the sender domain
-- [ ] Set `NEXT_PUBLIC_APP_URL` to your production domain — every Brevo link is built from it
+- [ ] Configure the ZeptoMail send API key, sender name and address, and verify the sending domain
+- [ ] Set `NEXT_PUBLIC_APP_URL` to your production domain — every email link is built from it
 - [ ] Set `CRON_SECRET` and `ENCRYPTION_KEY` to fresh random values
 - [ ] Disable Supabase's own email templates (Auth → Email Templates) so no provider-branded message can escape
-- [ ] Confirm `email_logs` shows `sent` with a Brevo `provider_message_id` for each template you rely on
+- [ ] Confirm `email_logs` shows `sent` with a `provider_message_id` for each template you rely on
 - [ ] Re-check the onboarding questionnaire copy against your compliance position
 - [ ] Review the marketing copy against the investment promotions rules that apply to your jurisdiction

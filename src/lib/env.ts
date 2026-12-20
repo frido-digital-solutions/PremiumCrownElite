@@ -30,6 +30,24 @@ export const env = {
   get appUrl() {
     return read("NEXT_PUBLIC_APP_URL") || "http://localhost:3000";
   },
+  get zeptomailApiKey() {
+    return read("ZEPTOMAIL_API_KEY");
+  },
+  get zeptomailApiUrl() {
+    return (
+      read("ZEPTOMAIL_API_URL") || "https://cpaas.zoho.com/v1.1/email"
+    );
+  },
+  get zeptomailSenderName() {
+    return read("ZEPTOMAIL_SENDER_NAME") || APP_NAME;
+  },
+  get zeptomailSenderEmail() {
+    return read("ZEPTOMAIL_SENDER_EMAIL");
+  },
+  /** ZeptoMail is primary; Brevo is kept as a fallback when its key exists. */
+  get emailProvider(): "zeptomail" | "brevo" {
+    return read("ZEPTOMAIL_API_KEY") ? "zeptomail" : "brevo";
+  },
   get brevoApiKey() {
     return read("BREVO_API_KEY");
   },
@@ -56,6 +74,9 @@ export const env = {
   },
   get trongridApiKey() {
     return read("TRONGRID_API_KEY");
+  },
+  get isZeptomailConfigured() {
+    return Boolean(read("ZEPTOMAIL_API_KEY"));
   },
   get isBrevoConfigured() {
     return Boolean(read("BREVO_API_KEY"));
