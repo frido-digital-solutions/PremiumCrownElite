@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { AdminActionForm } from "@/components/admin/processing-forms";
+import { UserDangerZone } from "@/components/admin/user-danger-zone";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -525,7 +526,7 @@ export default async function AdminUserDetailPage({
                 {(
                   [
                     { value: "active", label: "Reactivate" },
-                    { value: "suspended", label: "Suspend" },
+                    { value: "suspended", label: "Deactivate" },
                     { value: "closed", label: "Close" },
                   ] as const
                 ).map((option) => (
@@ -539,11 +540,19 @@ export default async function AdminUserDetailPage({
                 ))}
               </div>
               <p className="mt-3 text-[11.5px] leading-relaxed text-muted">
-                Suspending an account prevents new deposits, investments and
-                withdrawals. Existing balances remain on the ledger.
+                Deactivating or closing an account blocks sign-in immediately.
+                Existing balances and records stay on the ledger. Reactivating
+                the account restores access.
               </p>
             </CardContent>
           </Card>
+
+          <UserDangerZone
+            userId={profile.id}
+            email={profile.email}
+            fullName={`${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim()}
+            status={profile.status}
+          />
 
           <Card>
             <CardHeader>

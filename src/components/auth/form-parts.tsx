@@ -106,6 +106,7 @@ export function SubmitButton({
   fullWidth = true,
   variant = "primary",
   form,
+  disabled = false,
 }: {
   children: React.ReactNode;
   pendingLabel?: string;
@@ -114,6 +115,7 @@ export function SubmitButton({
   variant?: "primary" | "secondary" | "danger";
   /** The id of the form this button submits. */
   form?: string;
+  disabled?: boolean;
 }) {
   return (
     <FormSubmitInner
@@ -122,6 +124,7 @@ export function SubmitButton({
       fullWidth={fullWidth}
       variant={variant}
       form={form}
+      disabled={disabled}
     >
       {children}
     </FormSubmitInner>
@@ -135,6 +138,7 @@ function FormSubmitInner({
   fullWidth,
   variant,
   form,
+  disabled,
 }: {
   children: React.ReactNode;
   pendingLabel: string;
@@ -142,6 +146,7 @@ function FormSubmitInner({
   fullWidth: boolean;
   variant: "primary" | "secondary" | "danger";
   form?: string;
+  disabled: boolean;
 }) {
   const { pending } = useFormStatus();
 
@@ -151,6 +156,7 @@ function FormSubmitInner({
       form={form}
       variant={variant}
       loading={pending}
+      disabled={disabled}
       fullWidth={fullWidth}
       className={className}
     >

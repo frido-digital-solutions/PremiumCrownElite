@@ -270,17 +270,26 @@ export async function sendAccountReadyEmail(input: {
   accountId: string;
   signInLink: string;
 }): Promise<boolean> {
-  const result = await sendTemplatedEmail({
-    key: "account_ready",
-    to: input.email,
-    name: input.firstName,
-    vars: {
-      full_name: input.fullName,
-      account_email: input.email,
-      account_id: input.accountId,
-      signin_link: input.signInLink,
-      date: new Date().toLocaleString("en-US"),
-    },
-  });
+  const attempt = () =>
+    sendTemplatedEmail({
+      key: "account_ready",
+      to: input.email,
+      name: input.firstName,
+      vars: {
+        full_name: input.fullName,
+        account_email: input.email,
+        account_id: input.accountId,
+        signin_link: input.signInLink,
+        date: new Date().toLocaleString("en-US"),
+      },
+    });
+
+  // One retry covers a transient provider error. A failure is still recorded
+  // in email_logs with the provider response.
+  let result = await attempt();
+  if (!result.sent) {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    result = await attempt();
+  }
   return result.sent;
 }

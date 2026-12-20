@@ -143,6 +143,12 @@ interface LayoutOptions {
   reference?: string;
   rows?: { label: string; value: string }[];
   cta?: { label: string; url: string };
+  /**
+   * Raw URL shown as plain text under the button. Brevo click tracking
+   * rewrites every <a href> through its tracking domain; a plain-text URL is
+   * never rewritten, so the link still works if the tracked redirect fails.
+   */
+  ctaFallback?: string;
   secondaryCta?: { label: string; url: string };
   note?: string;
   noteTone?: "info" | "success" | "warning";
@@ -183,6 +189,18 @@ function layout(options: LayoutOptions): string {
                 <tr>
                   <td align="left" style="border-radius:8px;background:${GOLD};">
                     <a href="${esc(options.cta.url)}" style="display:inline-block;padding:14px 30px;font-family:${SANS};font-size:13px;font-weight:700;line-height:1;color:${INK};text-decoration:none;text-transform:uppercase;letter-spacing:0.08em;border-radius:8px;">${esc(options.cta.label)}</a>
+                  </td>
+                </tr>
+              </table>`
+    : "";
+
+  const ctaFallbackHtml = options.ctaFallback
+    ? `
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 24px 0;">
+                <tr>
+                  <td style="background:${PANEL};border:1px solid ${LINE};border-radius:8px;padding:12px 14px;font-family:${SANS};font-size:12px;line-height:1.65;color:${MUTED};">
+                    If the button above does not open, copy this link into your browser:<br />
+                    <span style="font-family:${MONO};font-size:11.5px;line-height:1.65;color:${GOLD_DEEP};word-break:break-all;">${esc(options.ctaFallback)}</span>
                   </td>
                 </tr>
               </table>`
@@ -288,6 +306,7 @@ function layout(options: LayoutOptions): string {
             ${credentialHtml}
             ${noteHtml}
             ${ctaHtml}
+            ${ctaFallbackHtml}
             ${secondaryCtaHtml}
             ${footerNoteHtml}
           </td>
@@ -328,6 +347,7 @@ export const EMAIL_TEMPLATES: Record<string, EmailTemplateDefinition> = {
       note:
         "Your verification link is unique to you. If you did not create an account with us, you can safely ignore this message.",
       cta: { label: "Verify my email", url: "{{verify_link}}" },
+      ctaFallback: "{{verify_link}}",
       footerNote:
         "Why we ask: regulatory due diligence requires us to confirm your email address and understand your financial profile before you invest.",
     }),
@@ -353,8 +373,9 @@ export const EMAIL_TEMPLATES: Record<string, EmailTemplateDefinition> = {
         ],
       },
       note:
-        "This invitation is personal to you and can be used once. If the button does not open, you can enter the same referral code and account ID on the Join page, which you can reach from the sign-in page.",
+        "This invitation is personal to you and can be used once. If the button does not open, copy the link shown below it into your browser, or enter the same referral code and account ID on the Join page, which you can reach from the sign-in page.",
       cta: { label: "Complete your registration", url: "{{register_link}}" },
+      ctaFallback: "{{register_link}}",
       footerNote:
         "For your security, never share your referral code or account ID. If you did not expect this invitation, you can safely ignore this email.",
     }),
@@ -362,14 +383,14 @@ export const EMAIL_TEMPLATES: Record<string, EmailTemplateDefinition> = {
   },
 
   account_ready: {
-    subject: "Your Premium Crown Elite account is ready",
+    subject: "Your Premium Crown Elite account has been created",
     html: layout({
       eyebrow: "Account created",
-      heading: "Your account is ready, {{first_name}}",
+      heading: "Your account has been created, {{first_name}}",
       intro:
-        "Your registration is complete. Your Premium Crown Elite account is now open, and every detail is set for you to begin.",
+        "Your registration is complete and your Premium Crown Elite account has been created.",
       paragraph:
-        "Thank you for completing your registration. Below are your account details for your records. You can sign in now with the email address and password you chose during registration.",
+        "Below are your account details for your records. Sign in with the email address and password you chose during registration, then complete the short account setup questionnaire to finish your profile.",
       credentialCard: {
         title: "Your account details",
         rows: [
@@ -379,12 +400,13 @@ export const EMAIL_TEMPLATES: Record<string, EmailTemplateDefinition> = {
         ],
       },
       note:
-        "After you sign in, a short account setup questionnaire will open. It helps us tailor your experience to your financial goals and takes only a few minutes to complete.",
-      cta: { label: "Sign in to your account", url: "{{signin_link}}" },
+        "The account setup questionnaire takes only a few minutes. Your answers help us tailor your experience to your financial goals.",
+      cta: { label: "Sign in and continue setup", url: "{{signin_link}}" },
+      ctaFallback: "{{signin_link}}",
       footerNote:
         "If you did not complete this registration, contact our private client desk straight away so we can secure the account.",
     }),
-    text: "Dear {{first_name}},\n\nYour Premium Crown Elite account is ready.\n\nAccount holder: {{full_name}}\nEmail address: {{account_email}}\nAccount ID: {{account_id}}\n\nSign in to your account: {{signin_link}}\n\nA short account setup questionnaire will open after you sign in.",
+    text: "Dear {{first_name}},\n\nYour Premium Crown Elite account has been created.\n\nAccount holder: {{full_name}}\nEmail address: {{account_email}}\nAccount ID: {{account_id}}\n\nSign in with the email address and password you chose during registration: {{signin_link}}\n\nAfter you sign in, complete the short account setup questionnaire to finish your profile.",
   },
 
   email_verification: {
@@ -397,6 +419,7 @@ export const EMAIL_TEMPLATES: Record<string, EmailTemplateDefinition> = {
       paragraph:
         "After you confirm, we will guide you through a short account setup questionnaire so we can match you with the right investment products.",
       cta: { label: "Confirm my email", url: "{{verify_link}}" },
+      ctaFallback: "{{verify_link}}",
       footerNote:
         "If you did not request this email, no action is required — the link cannot be used without you.",
     }),
@@ -413,6 +436,7 @@ export const EMAIL_TEMPLATES: Record<string, EmailTemplateDefinition> = {
       note:
         "For your security, this link can only be used once and it expires shortly. If you did not request a password reset, no action is needed — your password has not changed.",
       cta: { label: "Choose a new password", url: "{{reset_link}}" },
+      ctaFallback: "{{reset_link}}",
       footerNote:
         "We will never ask you for your password by email, phone or chat. Premium Crown Elite staff will never request it.",
     }),

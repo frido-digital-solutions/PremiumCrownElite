@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -30,6 +30,7 @@ export function RegisterForm({
 }) {
   const [state, formAction] = useActionState(registerAction, null);
   const errors = state?.success === false ? state.fieldErrors : undefined;
+  const [accepted, setAccepted] = useState(false);
 
   // After a successful registration the customer gets a clear confirmation
   // screen instead of an emptied form.
@@ -41,10 +42,10 @@ export function RegisterForm({
         </span>
         <p className="mt-5 inline-flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.24em] text-gold-deep">
           <span className="size-1.5 rotate-45 bg-gold" aria-hidden />
-          Registration complete
+          Account created
         </p>
         <h1 className="mt-3 text-[28px] font-semibold leading-tight tracking-tight text-body">
-          Your account is ready
+          Your account has been created
         </h1>
         <p className="mt-2.5 text-[13.5px] leading-relaxed text-muted">
           {state.message}
@@ -52,22 +53,24 @@ export function RegisterForm({
 
         <Card className="mt-6 border-emerald-200 bg-emerald-50/60">
           <CardContent className="space-y-3">
-            <p className="flex items-start gap-2.5 text-[13px] leading-relaxed text-emerald-900">
-              <MailCheck
-                className="mt-0.5 size-4 shrink-0 text-accent-strong"
-                aria-hidden
-              />
-              <span>
-                A confirmation email is on its way to{" "}
-                <strong className="font-semibold">{invitation.email}</strong>.
-                It includes your account details for your records.
-              </span>
-            </p>
+            {state.data?.emailSent ? (
+              <p className="flex items-start gap-2.5 text-[13px] leading-relaxed text-emerald-900">
+                <MailCheck
+                  className="mt-0.5 size-4 shrink-0 text-accent-strong"
+                  aria-hidden
+                />
+                <span>
+                  A confirmation email has been sent to{" "}
+                  <strong className="font-semibold">{invitation.email}</strong>.
+                  It includes your account details for your records.
+                </span>
+              </p>
+            ) : null}
             <ul className="space-y-1.5 pl-1 text-[12.5px] leading-relaxed text-emerald-900/80">
               <li>Sign in with your email address and the password you chose.</li>
               <li>
-                A short account setup questionnaire opens next. It takes only a
-                few minutes.
+                Complete the short account setup questionnaire to finish your
+                profile.
               </li>
             </ul>
           </CardContent>
@@ -78,7 +81,7 @@ export function RegisterForm({
             href="/login"
             className="flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-ink text-sm font-medium text-white transition-colors hover:bg-[#16233a]"
           >
-            Sign in to your account
+            Sign in and continue setup
             <ArrowRight className="size-4" aria-hidden />
           </Link>
           <Link
@@ -272,10 +275,17 @@ export function RegisterForm({
           </Field>
         </div>
 
-        <div className="rounded-card border border-line bg-surface-2 p-3.5">
+        <div
+          className={
+            accepted
+              ? "rounded-card border border-line bg-surface-2 p-3.5"
+              : "rounded-card border border-danger/40 bg-rose-50 p-3.5"
+          }
+        >
           <Checkbox
             name="acceptTerms"
-            required
+            checked={accepted}
+            onChange={(event) => setAccepted(event.target.checked)}
             label={
               <>
                 I agree to the{" "}
@@ -288,10 +298,18 @@ export function RegisterForm({
               </>
             }
           />
+          {!accepted ? (
+            <p className="mt-1 pl-[30px] text-[12.5px] font-medium text-danger">
+              Please accept the Terms and Conditions to continue.
+            </p>
+          ) : null}
           <FieldErrorText errors={errors} name="acceptTerms" />
         </div>
 
-        <SubmitButton pendingLabel="Creating your account…">
+        <SubmitButton
+          pendingLabel="Creating your account…"
+          disabled={!accepted}
+        >
           Complete registration
         </SubmitButton>
       </form>

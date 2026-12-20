@@ -829,6 +829,9 @@ export async function updateUserStatusAction(
     if (!userId || !status) {
       return actionFail("The user and status are required.");
     }
+    if (!["active", "suspended", "closed"].includes(status)) {
+      return actionFail("Choose a valid account status.");
+    }
 
     const supabase = createAdminClient();
 
@@ -842,6 +845,19 @@ export async function updateUserStatusAction(
       .eq("id", userId);
 
     if (error) return actionFail("The account status could not be updated.");
+
+    // Blocked accounts are also banned at the authentication layer, so a new
+    // password sign-in cannot be used to get back in.
+    const blocked = status === "suspended" || status === "closed";
+    const { error: authError } = await supabase.auth.admin.updateUserById(
+      userId,
+      { ban_duration: blocked ? "876000h" : "none" },
+    );
+    if (authError) {
+      // The sign-in form also refuses suspended and closed profiles, so access
+      // stays closed even if the authentication ban could not be written.
+      console.error("[admin] sign-in block update failed:", authError.message);
+    }
 
     await fn_logActivity({
       adminId: admin.id,
@@ -857,8 +873,152 @@ export async function updateUserStatusAction(
 
     return actionOk(
       status === "suspended"
-        ? "The account has been suspended."
-        : "The account has been reactivated.",
+        ? "The account has been deactivated. The user can no longer sign in."
+        : status === "closed"
+          ? "The account has been closed. The user can no longer sign in."
+          : "The account has been reactivated. The user can sign in again.",
+    );
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Deactivate or permanently delete a user account                            */
+/* -------------------------------------------------------------------------- */
+
+export async function deactivateUserAccountAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const admin = await requireAdmin("users.suspend");
+    const userId = String(formData.get("userId") ?? "").trim();
+    const reason =
+      String(formData.get("reason") ?? "").trim() ||
+      "Deactivated by an administrator.";
+
+    if (!userId) return actionFail("The account could not be identified.");
+
+    const supabase = createAdminClient();
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("id, email")
+      .eq("id", userId)
+      .maybeSingle();
+
+    if (!profile) return actionFail("That account no longer exists.");
+
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        status: "suspended",
+        suspended_reason: reason,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", userId);
+
+    if (error) {
+      console.error("[admin] deactivation failed:", error.message);
+      return actionFail("The account could not be deactivated. Please try again.");
+    }
+
+    const { error: authError } = await supabase.auth.admin.updateUserById(
+      userId,
+      { ban_duration: "876000h" },
+    );
+    if (authError) {
+      console.error("[admin] sign-in block update failed:", authError.message);
+    }
+
+    await fn_logActivity({
+      adminId: admin.id,
+      action: "user.deactivate",
+      entityType: "profiles",
+      entityId: userId,
+      description: `Account deactivated (${profile.email})`,
+      meta: { reason },
+    });
+
+    revalidatePath(`/admin/users/${userId}`);
+    revalidatePath("/admin/users");
+
+    return actionOk(
+      "The account has been deactivated. The user can no longer sign in until the account is reactivated.",
+    );
+  });
+}
+
+export async function deleteUserAccountAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const admin = await requireAdmin("users.write");
+    const userId = String(formData.get("userId") ?? "").trim();
+    const confirmEmail = String(formData.get("confirmEmail") ?? "")
+      .trim()
+      .toLowerCase();
+
+    if (!userId) return actionFail("The account could not be identified.");
+
+    const supabase = createAdminClient();
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("id, email")
+      .eq("id", userId)
+      .maybeSingle();
+
+    if (!profile) return actionFail("That account no longer exists.");
+
+    const accountEmail = String(profile.email ?? "").trim().toLowerCase();
+    if (!accountEmail || confirmEmail !== accountEmail) {
+      return actionFail(
+        "Enter the account email address exactly to confirm the deletion.",
+        { confirmEmail: ["The email address does not match this account"] },
+      );
+    }
+
+    // Removing the auth record cascades to the profile and to every table
+    // that belongs to the customer, so no partial record is left behind.
+    const { error: authError } = await supabase.auth.admin.deleteUser(userId);
+
+    if (authError) {
+      const message = (authError.message ?? "").toLowerCase();
+      if (!message.includes("not found")) {
+        console.error("[admin] user deletion failed:", authError.message);
+        return actionFail(
+          "The account could not be deleted just now. Please try again in a moment.",
+        );
+      }
+    }
+
+    // The profile normally disappears with the auth record. Deleting it
+    // explicitly covers the case where the auth record was already missing.
+    const { error: profileError } = await supabase
+      .from("profiles")
+      .delete()
+      .eq("id", userId);
+
+    if (profileError) {
+      console.error("[admin] profile deletion failed:", profileError.message);
+      return actionFail(
+        "The sign-in record was removed, but the profile could not be deleted. Please try again.",
+      );
+    }
+
+    await fn_logActivity({
+      adminId: admin.id,
+      action: "user.delete",
+      entityType: "profiles",
+      entityId: userId,
+      description: `Account permanently deleted (${accountEmail})`,
+      meta: { email: accountEmail },
+    });
+
+    revalidatePath("/admin/users");
+    revalidatePath("/admin");
+
+    return actionOk(
+      `The account ${accountEmail} has been permanently deleted. The address can now receive a new invitation.`,
     );
   });
 }

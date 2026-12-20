@@ -100,7 +100,7 @@ export async function validateInvitationAction(
 export async function registerAction(
   _prev: ActionResult | null,
   formData: FormData,
-): Promise<ActionResult> {
+): Promise<ActionResult<{ emailSent: boolean }>> {
   return runAction(async () => {
     const parsed = parseWith(registerSchema, {
       firstName: formData.get("firstName"),
@@ -251,8 +251,13 @@ export async function registerAction(
       console.error("[auth] account-ready email failed for", invitation.email);
     }
 
+    const customerEmail = invitation.email.trim().toLowerCase();
+
     return actionOk(
-      `Your account is ready. We have sent your account confirmation to ${invitation.email.trim().toLowerCase()}. You can sign in now with your email address and password.`,
+      sent
+        ? `Your account has been created. A confirmation email has been sent to ${customerEmail}. Sign in with your email address and the password you chose to complete your account setup.`
+        : `Your account has been created. Sign in with your email address and the password you chose to complete your account setup.`,
+      { emailSent: sent },
     );
   });
 }
@@ -276,7 +281,7 @@ export async function loginAction(
     }
 
     const supabase = await createClient();
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data: signIn, error } = await supabase.auth.signInWithPassword({
       email: parsed.data.email,
       password: parsed.data.password,
     });
@@ -291,7 +296,33 @@ export async function loginAction(
           "Please verify your email address before signing in.",
         );
       }
+      if (message.includes("banned")) {
+        return actionFail(
+          "This account has been deactivated. Please contact our client desk if you believe this is a mistake.",
+        );
+      }
       return actionFail(error.message);
+    }
+
+    // A deactivated or closed account must not reach the dashboard even when
+    // the authentication layer still accepts the password.
+    const signedInUser = signIn.user;
+    if (signedInUser) {
+      const admin = createAdminClient();
+      const { data: profile } = await admin
+        .from("profiles")
+        .select("status")
+        .eq("id", signedInUser.id)
+        .maybeSingle();
+
+      if (profile?.status === "suspended" || profile?.status === "closed") {
+        await supabase.auth.signOut();
+        return actionFail(
+          profile.status === "suspended"
+            ? "This account has been deactivated. Please contact our client desk if you believe this is a mistake."
+            : "This account has been closed. Please contact our client desk if you need help with it.",
+        );
+      }
     }
 
     redirect("/dashboard");
