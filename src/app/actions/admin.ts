@@ -11,6 +11,8 @@ import { decryptSecret } from "@/lib/services/crypto";
 import { env } from "@/lib/env";
 import type { ActionResult } from "@/lib/api";
 import { appUrl } from "@/lib/services/origin";
+import { withSignedAttachments } from "@/lib/services/support-attachments";
+import type { SupportMessage } from "@/lib/types";
 
 /* -------------------------------------------------------------------------- */
 /* Deposits                                                                    */
@@ -104,6 +106,7 @@ export async function processDepositAction(
         meta: { amount, note },
       });
     } else if (decision === "decline") {
+      if (!note) return actionFail("Give the customer a reason for declining.");
       const { error } = await supabase.rpc("fn_process_deposit_decline", {
         p_request_id: requestId,
         p_admin_id: admin.id,
@@ -263,6 +266,7 @@ export async function processGiftCardAction(
         meta: { approvedValue, note },
       });
     } else if (decision === "decline") {
+      if (!note) return actionFail("Give the customer a reason for declining.");
       const { error } = await supabase.rpc("fn_process_giftcard_decline", {
         p_request_id: requestId,
         p_admin_id: admin.id,
@@ -491,7 +495,45 @@ export async function processWithdrawalAction(
         description: `Withdrawal ${request.reference} marked as paid`,
         meta: { paymentReference },
       });
+    } else if (decision === "info") {
+      if (!note) {
+        return actionFail("Tell the customer what information you need.");
+      }
+
+      const { error } = await supabase
+        .from("withdrawal_requests")
+        .update({
+          status: "info_requested",
+          admin_notes: note,
+          processed_by: admin.id,
+          processed_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", requestId);
+
+      if (error) return actionFail(error.message.replace(/^.*:\s*/, ""));
+
+      await sendTemplatedEmail({
+        key: "withdrawal_info_requested",
+        to: customerEmail,
+        userId: request.user_id,
+        vars: {
+          reference: request.reference,
+          note,
+          withdrawal_link: await appUrl("/dashboard/withdraw"),
+          first_name: firstName,
+        },
+      });
+
+      await fn_logActivity({
+        adminId: admin.id,
+        action: "withdrawal.info_requested",
+        entityType: "withdrawal_requests",
+        entityId: requestId,
+        description: `More information requested for withdrawal ${request.reference}`,
+      });
     } else if (decision === "decline") {
+      if (!note) return actionFail("Give the customer a reason for declining.");
       const { error } = await supabase.rpc("fn_process_withdrawal_decline", {
         p_request_id: requestId,
         p_admin_id: admin.id,
@@ -533,7 +575,9 @@ export async function processWithdrawalAction(
           ? "Withdrawal marked as processing."
           : decision === "paid"
             ? "Withdrawal marked as paid and settled from the reserved balance."
-            : "Withdrawal declined and the reserved amount returned to the customer.",
+            : decision === "info"
+              ? "The customer has been asked for more information."
+              : "Withdrawal declined and the reserved amount returned to the customer.",
     );
   });
 }
@@ -884,6 +928,28 @@ export async function adminMarkTicketReadAction(
     revalidatePath("/admin/support");
 
     return actionOk("Conversation marked as read.", updated?.length ?? 0);
+  });
+}
+
+/** Load the full conversation for polling in the admin ticket view. */
+export async function adminFetchTicketMessagesAction(
+  ticketId: string,
+): Promise<ActionResult<SupportMessage[]>> {
+  return runAction(async () => {
+    await requireAdmin();
+    const supabase = createAdminClient();
+
+    const { data } = await supabase
+      .from("support_messages")
+      .select("*")
+      .eq("ticket_id", ticketId)
+      .order("created_at", { ascending: true });
+
+    const messages = await withSignedAttachments(
+      (data ?? []) as SupportMessage[],
+    );
+
+    return actionOk("Messages loaded.", messages);
   });
 }
 

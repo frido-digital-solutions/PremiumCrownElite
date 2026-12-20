@@ -9,6 +9,8 @@ import { sendTemplatedEmail } from "@/lib/email/send";
 import { env } from "@/lib/env";
 import { appUrl } from "@/lib/services/origin";
 import { notifySupportDesk } from "@/lib/services/support-notifications";
+import { withSignedAttachments } from "@/lib/services/support-attachments";
+import type { SupportMessage } from "@/lib/types";
 
 async function currentUser() {
   const user = await getUser();
@@ -21,6 +23,47 @@ function reference(prefix: string) {
     .toString(36)
     .slice(2, 6)
     .toUpperCase()}`;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Live messages                                                               */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Load the full conversation for polling. This keeps the chat instant on every
+ * deployment, including browsers where Realtime is unavailable.
+ */
+export async function fetchTicketMessagesAction(
+  ticketId: string,
+): Promise<ActionResult<SupportMessage[]>> {
+  return runAction(async () => {
+    const user = await currentUser();
+    const supabase = createAdminClient();
+
+    const { data: ticket } = await supabase
+      .from("support_tickets")
+      .select("id")
+      .eq("id", ticketId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (!ticket) return actionFail("That ticket could not be found.");
+
+    const { data } = await supabase
+      .from("support_messages")
+      .select("*")
+      .eq("ticket_id", ticketId)
+      .eq("is_internal_note", false)
+      .order("created_at", { ascending: true });
+
+    const messages = await withSignedAttachments(
+      ((data ?? []) as SupportMessage[]).filter(
+        (message) => !message.is_internal_note,
+      ),
+    );
+
+    return actionOk("Messages loaded.", messages);
+  });
 }
 
 /* -------------------------------------------------------------------------- */

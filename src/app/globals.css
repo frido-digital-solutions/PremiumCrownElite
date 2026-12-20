@@ -561,3 +561,12 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+@keyframes pce-route-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(350%); }
+}
+
+.pce-route-bar {
+  animation: pce-route-slide 1s ease-in-out infinite;
+}

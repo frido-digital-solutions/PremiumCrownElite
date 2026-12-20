@@ -12,6 +12,7 @@ import { getSessionProfile } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   closeTicketAction,
+  fetchTicketMessagesAction,
   reopenTicketAction,
   replyToTicketAction,
   resolveTicketAction,
@@ -144,6 +145,7 @@ export default async function SupportTicketPage({
             canReply={!conversationClosed}
             viewerRole="user"
             replyAction={replyToTicketAction}
+            fetchMessages={fetchTicketMessagesAction}
           />
         </CardContent>
       </Card>

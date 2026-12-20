@@ -2,6 +2,7 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "./brevo";
+import { env } from "@/lib/env";
 import { EMAIL_TEMPLATES, renderTemplate, type TemplateVars } from "./templates";
 
 export interface SendTemplatedEmailInput {
@@ -45,9 +46,12 @@ async function globalTemplateVars(): Promise<TemplateVars> {
     const supportEmail =
       typeof value === "string" && value.trim() ? value.trim() : "";
 
-    return supportEmail ? { support_email: supportEmail } : {};
+    return {
+      logo_url: `${env.appUrl}/mark.png`,
+      ...(supportEmail ? { support_email: supportEmail } : {}),
+    };
   } catch {
-    return {};
+    return { logo_url: `${env.appUrl}/mark.png` };
   }
 }
 

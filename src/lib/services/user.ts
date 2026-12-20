@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { settleDueInvestmentsForUser } from "@/lib/services/investments";
 import type {
   DepositRequest,
   FinancialSummary,
@@ -101,6 +102,7 @@ export const getTransactions = cache(
 );
 
 export const getInvestments = cache(async (userId: string) => {
+  await settleDueInvestmentsForUser(userId);
   const supabase = await createClient();
   const { data } = await supabase
     .from("investments")
@@ -113,6 +115,7 @@ export const getInvestments = cache(async (userId: string) => {
 });
 
 export const getInvestment = cache(async (userId: string, id: string) => {
+  await settleDueInvestmentsForUser(userId);
   const supabase = await createClient();
   const { data } = await supabase
     .from("investments")

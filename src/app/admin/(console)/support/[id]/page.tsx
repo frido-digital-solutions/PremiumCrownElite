@@ -10,6 +10,7 @@ import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
+  adminFetchTicketMessagesAction,
   adminMarkTicketReadAction,
   adminReplyAction,
   updateTicketStatusAction,
@@ -181,6 +182,7 @@ export default async function AdminSupportTicketPage({
               replyAction={adminReplyAction}
               allowInternalNotes
               markReadAction={adminMarkTicketReadAction}
+              fetchMessages={adminFetchTicketMessagesAction}
             />
           </CardContent>
         </Card>

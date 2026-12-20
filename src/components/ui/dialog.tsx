@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
+import { lockBodyScroll, unlockBodyScroll } from "@/lib/modal-scroll";
 
 /**
  * Accessible modal dialog.
@@ -32,12 +34,20 @@ export function Dialog({
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+  // Keep the latest onClose in a ref so a parent re-render (for example on
+  // every keystroke in a form) never re-runs the open effect and steals focus.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -59,15 +69,14 @@ export function Dialog({
         first.focus();
       }
     },
-    [onClose],
+    [],
   );
 
   useEffect(() => {
     if (!open) return;
 
     previousFocus.current = document.activeElement as HTMLElement | null;
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    lockBodyScroll();
     document.addEventListener("keydown", handleKeyDown);
 
     const timer = window.setTimeout(() => {
@@ -78,14 +87,14 @@ export function Dialog({
     }, 30);
 
     return () => {
-      document.body.style.overflow = overflow;
+      unlockBodyScroll();
       document.removeEventListener("keydown", handleKeyDown);
       window.clearTimeout(timer);
       previousFocus.current?.focus?.();
     };
   }, [open, handleKeyDown]);
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
   const sizes = {
     sm: "max-w-sm",
@@ -94,7 +103,7 @@ export function Dialog({
     xl: "max-w-4xl",
   } as const;
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto p-0 sm:items-center sm:p-6"
       role="presentation"
@@ -143,7 +152,8 @@ export function Dialog({
           </div>
         ) : null}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

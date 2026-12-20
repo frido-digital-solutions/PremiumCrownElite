@@ -212,7 +212,9 @@ function layout(options: LayoutOptions): string {
           <td style="background:${INK};border-radius:16px 16px 0 0;padding:34px 40px 30px 40px;text-align:center;">
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
               <tr>
-                <td align="center" style="padding:0 0 14px 0;font-family:${SERIF};font-size:22px;line-height:1;color:${GOLD};">&#9670;</td>
+                <td align="center" style="padding:0 0 14px 0;">
+                  <img src="{{logo_url}}" width="52" height="52" alt="Premium Crown Elite" style="display:block;width:52px;height:52px;margin:0 auto;border:0;outline:none;text-decoration:none;" />
+                </td>
               </tr>
               <tr>
                 <td align="center" style="padding:0;font-family:${SERIF};font-size:19px;line-height:1.3;font-weight:600;letter-spacing:0.18em;text-transform:uppercase;color:#FFFFFF;">Premium Crown <span style="color:${GOLD_SOFT};">Elite</span></td>
@@ -721,6 +723,20 @@ export const EMAIL_TEMPLATES: Record<string, EmailTemplateDefinition> = {
       cta: { label: "Contact support", url: "{{support_link}}" },
     }),
     text: "Withdrawal {{reference}} was declined. {{note}} Contact us: {{support_link}}",
+  },
+
+  withdrawal_info_requested: {
+    subject: "We need more information about your withdrawal",
+    html: layout({
+      eyebrow: "Withdrawal",
+      heading: "We need a little more information",
+      intro:
+        "We need a little more information before we can complete your withdrawal.",
+      reference: "{{reference}}",
+      note: "{{note}}",
+      cta: { label: "Respond to this request", url: "{{withdrawal_link}}" },
+    }),
+    text: "We need more information about withdrawal {{reference}}: {{note}} Respond here: {{withdrawal_link}}",
   },
 
   /* -------------------------------- support ------------------------------ */

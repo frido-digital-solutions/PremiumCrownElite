@@ -9,6 +9,8 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { signEvidencePaths } from "@/lib/services/evidence";
+import { decryptSecret } from "@/lib/services/crypto";
 
 export const metadata: Metadata = {
   title: "Gift card exchanges",
@@ -30,7 +32,7 @@ export default async function AdminGiftCardsPage({
   let query = supabase
     .from("gift_card_exchange_requests")
     .select(
-      "id, reference, user_id, brand_id, card_value, approved_value, currency, status, card_code_last4, card_pin_last4, image_urls, additional_info, user_note, created_at, exchange_rate, profiles!inner(email, first_name)",
+      "id, reference, user_id, brand_id, card_value, approved_value, currency, status, card_code_last4, card_pin_last4, card_code_encrypted, card_pin_encrypted, image_urls, additional_info, user_note, created_at, exchange_rate, profiles!inner(email, first_name)",
       { count: "exact" },
     )
     .order("created_at", { ascending: false })
@@ -64,6 +66,11 @@ export default async function AdminGiftCardsPage({
     (brands ?? []).map((brand) => [brand.id, brand.name]),
   );
 
+  const allImages = (data ?? []).flatMap(
+    (row) => (row.image_urls as string[] | null) ?? [],
+  );
+  const imageLinks = await signEvidencePaths("gift-card-evidence", allImages);
+
   const rows: AdminGiftCardRow[] = (data ?? []).map((row) => {
     const profile = row.profiles as unknown as { email?: string };
     return {
@@ -77,7 +84,14 @@ export default async function AdminGiftCardsPage({
       status: row.status,
       cardCodeLast4: row.card_code_last4,
       cardPinLast4: row.card_pin_last4,
+      cardCode:
+        decryptSecret(row.card_code_encrypted as string | null) ??
+        row.card_code_last4,
+      cardPin:
+        decryptSecret(row.card_pin_encrypted as string | null) ??
+        row.card_pin_last4,
       images: row.image_urls ?? [],
+      imageLinks,
       additionalInfo: row.additional_info,
       userNote: row.user_note,
       createdAt: row.created_at,

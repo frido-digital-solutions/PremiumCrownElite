@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { Field, Input, Select } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
+import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
 import { FileUpload, type UploadedFile } from "@/components/ui/file-upload";
 import { BrandLoader } from "@/components/brand/brand-loader";
 import { CryptoLogo } from "@/components/brand/crypto-logo";
@@ -117,6 +117,8 @@ export function DepositWizard({
   );
   const [error, setError] = useState<string | null>(null);
   const [expiredNotice, setExpiredNotice] = useState<string | null>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelBusy, setCancelBusy] = useState(false);
 
   const numericAmount = Number(amount);
   const amountValid =
@@ -140,6 +142,29 @@ export function DepositWizard({
     setAmount("");
     clearSessionFromUrl();
   }, []);
+
+  // Closing the payment window before the request is submitted asks for
+  // confirmation first, so a deposit is never lost with a single tap.
+  const requestCancel = useCallback(() => {
+    if (step === "success") {
+      close();
+      return;
+    }
+    setCancelOpen(true);
+  }, [close, step]);
+
+  const confirmCancel = useCallback(async () => {
+    if (cancelBusy) return;
+    setCancelBusy(true);
+    if (session) {
+      const body = new FormData();
+      body.set("depositRequestId", session.id);
+      await expireCryptoDepositAction(null, body);
+    }
+    setCancelBusy(false);
+    setCancelOpen(false);
+    close();
+  }, [cancelBusy, close, session]);
 
   // When a crypto payment window reaches its end, the session is closed
   // automatically on the server and in this screen, so it cannot be resumed
@@ -295,27 +320,6 @@ export function DepositWizard({
           </p>
         ) : null}
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <RailCard
-            active={rail === "bank"}
-            onClick={() => setRail("bank")}
-            icon={<Landmark className="size-5" aria-hidden />}
-            title="Bank transfer"
-            description="Send the funds from your own bank to the account we publish."
-            disabled={!bankAccount}
-            disabledReason="No receiving account is published yet."
-          />
-          <RailCard
-            active={rail === "crypto"}
-            onClick={() => setRail("crypto")}
-            icon={<Bitcoin className="size-5" aria-hidden />}
-            title="Cryptocurrency"
-            description="Pay with BTC, ETH, USDT and eleven other networks."
-            disabled={!cryptoNetworks.length}
-            disabledReason="No cryptocurrency network is published yet."
-          />
-        </div>
-
         <div className="rounded-card border border-line bg-surface p-5 shadow-card sm:p-6">
           <div className="grid gap-5 sm:grid-cols-2">
             <Field
@@ -360,8 +364,40 @@ export function DepositWizard({
             </Field>
           </div>
 
+          <div className="mt-5">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">
+              Payment method
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-2.5">
+              <RailCard
+                active={rail === "bank"}
+                onClick={() => setRail("bank")}
+                icon={<Landmark className="size-[18px]" aria-hidden />}
+                title="Bank transfer"
+                disabled={!bankAccount}
+              />
+              <RailCard
+                active={rail === "crypto"}
+                onClick={() => setRail("crypto")}
+                icon={<Bitcoin className="size-[18px]" aria-hidden />}
+                title="Crypto"
+                disabled={!cryptoNetworks.length}
+              />
+            </div>
+            {rail === "bank" && !bankAccount ? (
+              <p className="mt-2 text-[12px] text-muted">
+                No receiving account is published yet.
+              </p>
+            ) : null}
+            {rail === "crypto" && !cryptoNetworks.length ? (
+              <p className="mt-2 text-[12px] text-muted">
+                No cryptocurrency network is published yet.
+              </p>
+            ) : null}
+          </div>
+
           {rail === "crypto" ? (
-            <div className="mt-6 border-t border-line pt-5">
+            <div className="mt-5 border-t border-line pt-5">
               <p className="text-[13px] font-semibold text-body">
                 Choose the network
               </p>
@@ -422,7 +458,7 @@ export function DepositWizard({
       {/* ------------------------------------------------------------ Modal */}
       <Dialog
         open={stage === "modal"}
-        onClose={close}
+        onClose={requestCancel}
         title={stepTitle(step, rail)}
         description={stepDescription(step, rail)}
         size="lg"
@@ -430,7 +466,7 @@ export function DepositWizard({
         footer={
           step === "details" ? (
             <>
-              <Button variant="secondary" onClick={close}>
+              <Button variant="secondary" onClick={requestCancel}>
                 Cancel
               </Button>
               <Button onClick={() => setStep("evidence")}>
@@ -477,6 +513,20 @@ export function DepositWizard({
           <SuccessStep rail={rail} amount={numericAmount} currency={currency} />
         ) : null}
       </Dialog>
+
+      <ConfirmDialog
+        open={cancelOpen}
+        onClose={() => {
+          if (!cancelBusy) setCancelOpen(false);
+        }}
+        onConfirm={confirmCancel}
+        loading={cancelBusy}
+        destructive
+        title="Cancel this deposit?"
+        description="Nothing has been submitted yet. Your deposit details will be cleared and you will have to start again."
+        confirmLabel="Yes, cancel deposit"
+        cancelLabel="Keep going"
+      />
     </>
   );
 }
@@ -1031,17 +1081,13 @@ function RailCard({
   onClick,
   icon,
   title,
-  description,
   disabled,
-  disabledReason,
 }: {
   active: boolean;
   onClick: () => void;
   icon: React.ReactNode;
   title: string;
-  description: string;
   disabled?: boolean;
-  disabledReason?: string;
 }) {
   return (
     <button
@@ -1050,31 +1096,15 @@ function RailCard({
       disabled={disabled}
       aria-pressed={active}
       className={cn(
-        "flex items-start gap-3.5 rounded-card border p-4 text-left transition-all",
+        "flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-[13px] font-semibold transition-all",
         active
-          ? "border-brand bg-brand/[0.06] shadow-[0_0_0_1px_var(--vc-brand)]"
-          : "border-line bg-surface hover:border-brand/40",
+          ? "border-brand bg-brand/[0.07] text-body shadow-[0_0_0_1px_var(--vc-brand)]"
+          : "border-line bg-surface text-muted hover:border-brand/40 hover:text-body",
         disabled && "cursor-not-allowed opacity-55 hover:border-line",
       )}
     >
-      <span
-        className={cn(
-          "flex size-10 shrink-0 items-center justify-center rounded-xl transition-colors",
-          active
-            ? "bg-brand text-ink"
-            : "bg-surface-2 text-brand-strong",
-        )}
-      >
-        {icon}
-      </span>
-      <span className="min-w-0">
-        <span className="block text-[14px] font-semibold tracking-tight text-body">
-          {title}
-        </span>
-        <span className="mt-0.5 block text-[12.5px] leading-relaxed text-muted">
-          {disabled && disabledReason ? disabledReason : description}
-        </span>
-      </span>
+      {icon}
+      <span>{title}</span>
     </button>
   );
 }

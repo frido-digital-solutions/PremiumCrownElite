@@ -2,15 +2,12 @@
 
 import { useState } from "react";
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
   Copy,
   Eye,
   Gift,
   Landmark,
   Send,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/ui/badge";
 import {
@@ -20,6 +17,120 @@ import {
 } from "./processing-forms";
 import { CryptoVerification } from "./crypto-verification";
 import { formatCurrency, formatDate, formatRelative } from "@/lib/utils";
+
+const REVIEW_STATUSES = new Set(["pending", "under_review", "info_requested"]);
+const WITHDRAWAL_OPEN_STATUSES = new Set([
+  "pending",
+  "under_review",
+  "info_requested",
+  "approved",
+  "processing",
+]);
+
+function LockedNotice({ status, label }: { status: string; label: string }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-2 px-4 py-3">
+      <p className="text-[12.5px] text-muted">
+        This {label} is already actioned. No further action is available.
+      </p>
+      <StatusBadge status={status} />
+    </div>
+  );
+}
+
+function EvidenceGrid({
+  paths,
+  links,
+  emptyLabel,
+}: {
+  paths: string[];
+  links: Record<string, string>;
+  emptyLabel: string;
+}) {
+  if (!paths.length) {
+    return <p className="text-[12.5px] text-muted">{emptyLabel}</p>;
+  }
+
+  return (
+    <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+      {paths.map((path) => {
+        const url = links?.[path] ?? null;
+        const name = path.split("/").pop() ?? "file";
+        const isImage = /\.(png|jpe?g|webp|gif|heic|bmp)$/i.test(name);
+        if (!url) {
+          return (
+            <li
+              key={path}
+              className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-[11.5px] text-muted"
+            >
+              <Eye className="size-3.5 shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1 truncate font-mono">{name}</span>
+              <span className="text-[11px]">link unavailable</span>
+            </li>
+          );
+        }
+        return (
+          <li key={path}>
+            <a
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block overflow-hidden rounded-lg border border-line bg-surface transition-colors hover:border-brand/50"
+            >
+              {isImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={url}
+                  alt={name}
+                  className="h-36 w-full bg-surface-2 object-contain"
+                />
+              ) : (
+                <span className="flex h-36 items-center justify-center gap-2 px-3 text-[12px] font-medium text-body">
+                  <Eye className="size-4" aria-hidden />
+                  Open {name}
+                </span>
+              )}
+              <span className="block truncate border-t border-line px-2.5 py-1.5 text-[11px] text-muted">
+                {name}
+              </span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function CopyLine({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex items-start gap-2">
+      <span className="min-w-0 flex-1 break-all font-mono text-[13px] text-body">
+        {value}
+      </span>
+      <button
+        type="button"
+        aria-label="Copy"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(value);
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1500);
+          } catch {
+            setCopied(false);
+          }
+        }}
+        className="shrink-0 rounded-md p-1 text-muted transition-colors hover:bg-surface-2 hover:text-body"
+      >
+        {copied ? (
+          <span className="text-[11px] font-medium text-accent-strong">Copied</span>
+        ) : (
+          <Copy className="size-3.5" aria-hidden />
+        )}
+      </button>
+    </div>
+  );
+}
 
 /* -------------------------------------------------------------------------- */
 /* Deposits                                                                    */
@@ -37,6 +148,7 @@ export interface AdminDepositRow {
   createdAt: string;
   expiresAt: string | null;
   evidence: string[];
+  evidenceLinks: Record<string, string>;
   notes: string | null;
   adminNotes: string | null;
   methodType: string;
@@ -47,7 +159,8 @@ export interface AdminDepositRow {
 }
 
 export function DepositRequestList({ rows }: { rows: AdminDepositRow[] }) {
-  const [selected, setSelected] = useState<AdminDepositRow | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = rows.find((row) => row.id === selectedId) ?? null;
 
   return (
     <>
@@ -56,7 +169,7 @@ export function DepositRequestList({ rows }: { rows: AdminDepositRow[] }) {
           <li key={row.id}>
             <button
               type="button"
-              onClick={() => setSelected(row)}
+              onClick={() => setSelectedId(row.id)}
               className="flex w-full flex-wrap items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-surface-2"
             >
               <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-brand-strong">
@@ -85,7 +198,7 @@ export function DepositRequestList({ rows }: { rows: AdminDepositRow[] }) {
 
       <Dialog
         open={Boolean(selected)}
-        onClose={() => setSelected(null)}
+        onClose={() => setSelectedId(null)}
         title={`Deposit ${selected?.reference ?? ""}`}
         description="Review the evidence and the payment reference before deciding."
         size="lg"
@@ -105,7 +218,7 @@ export function DepositRequestList({ rows }: { rows: AdminDepositRow[] }) {
                   <dt className="text-[11.5px] uppercase tracking-[0.05em] text-muted">
                     {row.label}
                   </dt>
-                  <dd className="mt-0.5 text-[13px] font-medium text-body">
+                  <dd className="mt-0.5 break-all text-[13px] font-medium text-body">
                     {row.value}
                   </dd>
                 </div>
@@ -126,24 +239,11 @@ export function DepositRequestList({ rows }: { rows: AdminDepositRow[] }) {
                 <p className="text-[12px] font-semibold text-body">
                   Payment evidence ({selected.evidence.length})
                 </p>
-                <ul className="mt-2 space-y-1.5">
-                  {selected.evidence.map((path) => (
-                    <li
-                      key={path}
-                      className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-[11.5px] text-muted"
-                    >
-                      <Eye className="size-3.5 shrink-0" aria-hidden />
-                      <span className="min-w-0 flex-1 truncate font-mono">
-                        {path.split("/").pop()}
-                      </span>
-                      <Copy className="size-3.5 shrink-0" aria-hidden />
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-2 text-[11px] leading-relaxed text-muted">
-                  Evidence is stored privately. A screenshot on its own is not
-                  treated as proof that a payment was made.
-                </p>
+                <EvidenceGrid
+                  paths={selected.evidence}
+                  links={selected.evidenceLinks}
+                  emptyLabel="No evidence was uploaded."
+                />
               </div>
             ) : (
               <p className="text-[12.5px] text-muted">No evidence was uploaded.</p>
@@ -160,16 +260,22 @@ export function DepositRequestList({ rows }: { rows: AdminDepositRow[] }) {
               />
             ) : null}
 
-            <DepositProcessing
-              requestId={selected.id}
-              amount={selected.amount}
-              currency={selected.currency}
-              approveDisabledReason={
-                selected.methodType === "crypto" && !selected.paymentReference
-                  ? "This is a payment session. The customer has been shown the receiving address and a payment window, but has not submitted a transaction hash yet. Credit it once the transaction arrives and you have verified it on the network."
-                  : null
-              }
-            />
+            {REVIEW_STATUSES.has(selected.status) ? (
+              <DepositProcessing
+                key={selected.id}
+                requestId={selected.id}
+                amount={selected.amount}
+                currency={selected.currency}
+                onDone={() => setSelectedId(null)}
+                approveDisabledReason={
+                  selected.methodType === "crypto" && !selected.paymentReference
+                    ? "This is a payment session. The customer has been shown the receiving address and a payment window, but has not submitted a transaction hash yet. Credit it once the transaction arrives and you have verified it on the network."
+                    : null
+                }
+              />
+            ) : (
+              <LockedNotice status={selected.status} label="deposit" />
+            )}
           </div>
         ) : null}
       </Dialog>
@@ -192,7 +298,10 @@ export interface AdminGiftCardRow {
   status: string;
   cardCodeLast4: string | null;
   cardPinLast4: string | null;
+  cardCode: string | null;
+  cardPin: string | null;
   images: string[];
+  imageLinks: Record<string, string>;
   additionalInfo: string | null;
   userNote: string | null;
   createdAt: string;
@@ -200,7 +309,8 @@ export interface AdminGiftCardRow {
 }
 
 export function GiftCardRequestList({ rows }: { rows: AdminGiftCardRow[] }) {
-  const [selected, setSelected] = useState<AdminGiftCardRow | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = rows.find((row) => row.id === selectedId) ?? null;
 
   return (
     <>
@@ -209,7 +319,7 @@ export function GiftCardRequestList({ rows }: { rows: AdminGiftCardRow[] }) {
           <li key={row.id}>
             <button
               type="button"
-              onClick={() => setSelected(row)}
+              onClick={() => setSelectedId(row.id)}
               className="flex w-full flex-wrap items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-surface-2"
             >
               <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-brand-strong">
@@ -239,9 +349,9 @@ export function GiftCardRequestList({ rows }: { rows: AdminGiftCardRow[] }) {
 
       <Dialog
         open={Boolean(selected)}
-        onClose={() => setSelected(null)}
+        onClose={() => setSelectedId(null)}
         title={`Exchange ${selected?.reference ?? ""}`}
-        description="Restricted processing view. Card details are never shown in the list."
+        description="Verify the card credentials and the uploaded images."
         size="lg"
       >
         {selected ? (
@@ -270,30 +380,29 @@ export function GiftCardRequestList({ rows }: { rows: AdminGiftCardRow[] }) {
               <p className="text-[12px] font-semibold text-body">
                 Card credentials
               </p>
-              <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
-                Only the last four characters are shown here. The full code is
-                encrypted and can be revealed in the restricted processing view
-                when you need to verify the card.
-              </p>
               <dl className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div>
                   <dt className="text-[11.5px] uppercase tracking-[0.05em] text-muted">
                     Card code
                   </dt>
-                  <dd className="mt-0.5 font-mono text-[13px] text-body">
-                    {selected.cardCodeLast4
-                      ? `••••${selected.cardCodeLast4}`
-                      : "Not provided"}
+                  <dd className="mt-1">
+                    {selected.cardCode ? (
+                      <CopyLine value={selected.cardCode} />
+                    ) : (
+                      <span className="text-[13px] text-muted">Not provided</span>
+                    )}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-[11.5px] uppercase tracking-[0.05em] text-muted">
                     PIN
                   </dt>
-                  <dd className="mt-0.5 font-mono text-[13px] text-body">
-                    {selected.cardPinLast4
-                      ? `••••${selected.cardPinLast4}`
-                      : "Not provided"}
+                  <dd className="mt-1">
+                    {selected.cardPin ? (
+                      <CopyLine value={selected.cardPin} />
+                    ) : (
+                      <span className="text-[13px] text-muted">Not provided</span>
+                    )}
                   </dd>
                 </div>
               </dl>
@@ -304,39 +413,37 @@ export function GiftCardRequestList({ rows }: { rows: AdminGiftCardRow[] }) {
                 <p className="text-[12px] font-semibold text-body">
                   Uploaded images ({selected.images.length})
                 </p>
-                <ul className="mt-2 space-y-1.5">
-                  {selected.images.map((path) => (
-                    <li
-                      key={path}
-                      className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-[11.5px] text-muted"
-                    >
-                      <Eye className="size-3.5 shrink-0" aria-hidden />
-                      <span className="min-w-0 flex-1 truncate font-mono">
-                        {path.split("/").pop()}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <EvidenceGrid
+                  paths={selected.images}
+                  links={selected.imageLinks}
+                  emptyLabel="No images were uploaded."
+                />
               </div>
             ) : null}
 
-            {selected.additionalInfo ? (
+            {selected.additionalInfo || selected.userNote ? (
               <div>
                 <p className="text-[12px] font-semibold text-body">
                   Customer note
                 </p>
                 <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
-                  {selected.additionalInfo}
+                  {selected.additionalInfo || selected.userNote}
                 </p>
               </div>
             ) : null}
 
-            <GiftCardProcessing
-              requestId={selected.id}
-              cardValue={selected.cardValue}
-              currency={selected.currency}
-              exchangeRate={selected.exchangeRate}
-            />
+            {REVIEW_STATUSES.has(selected.status) ? (
+              <GiftCardProcessing
+                key={selected.id}
+                requestId={selected.id}
+                cardValue={selected.cardValue}
+                currency={selected.currency}
+                exchangeRate={selected.exchangeRate}
+                onDone={() => setSelectedId(null)}
+              />
+            ) : (
+              <LockedNotice status={selected.status} label="exchange" />
+            )}
           </div>
         ) : null}
       </Dialog>
@@ -369,7 +476,8 @@ export function WithdrawalRequestList({
 }: {
   rows: AdminWithdrawalRow[];
 }) {
-  const [selected, setSelected] = useState<AdminWithdrawalRow | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = rows.find((row) => row.id === selectedId) ?? null;
 
   return (
     <>
@@ -378,7 +486,7 @@ export function WithdrawalRequestList({
           <li key={row.id}>
             <button
               type="button"
-              onClick={() => setSelected(row)}
+              onClick={() => setSelectedId(row.id)}
               className="flex w-full flex-wrap items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-surface-2"
             >
               <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-brand-strong">
@@ -408,7 +516,7 @@ export function WithdrawalRequestList({
 
       <Dialog
         open={Boolean(selected)}
-        onClose={() => setSelected(null)}
+        onClose={() => setSelectedId(null)}
         title={`Withdrawal ${selected?.reference ?? ""}`}
         description="Check the destination details before releasing funds."
         size="lg"
@@ -453,12 +561,18 @@ export function WithdrawalRequestList({
               </dl>
             </div>
 
-            <WithdrawalProcessing
-              requestId={selected.id}
-              netAmount={selected.netAmount}
-              currency={selected.currency}
-              status={selected.status}
-            />
+            {WITHDRAWAL_OPEN_STATUSES.has(selected.status) ? (
+              <WithdrawalProcessing
+                key={selected.id}
+                requestId={selected.id}
+                netAmount={selected.netAmount}
+                currency={selected.currency}
+                status={selected.status}
+                onDone={() => setSelectedId(null)}
+              />
+            ) : (
+              <LockedNotice status={selected.status} label="withdrawal" />
+            )}
           </div>
         ) : null}
       </Dialog>

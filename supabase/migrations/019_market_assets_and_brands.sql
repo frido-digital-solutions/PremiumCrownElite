@@ -235,10 +235,11 @@ as $$
 declare
   r record;
   v_count integer := 0;
-  v_auto_settle boolean := false;
+  v_auto_settle boolean := true;
 begin
-  select coalesce((value ->> 'auto_settle')::boolean, false) into v_auto_settle
+  select coalesce((value ->> 'auto_settle')::boolean, true) into v_auto_settle
     from public.platform_settings where key = 'investment_settings';
+  if not found then v_auto_settle := true; end if;
 
   for r in
     select id from public.investments

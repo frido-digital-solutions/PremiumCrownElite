@@ -37,6 +37,7 @@ export function SupportChat({
   replyAction,
   allowInternalNotes = false,
   markReadAction,
+  fetchMessages,
 }: {
   ticketId: string;
   initialMessages: SupportMessage[];
@@ -48,6 +49,8 @@ export function SupportChat({
   allowInternalNotes?: boolean;
   /** Marks the conversation as read once it is on screen. */
   markReadAction?: (ticketId: string) => Promise<unknown>;
+  /** Loads the current conversation so new replies appear without a refresh. */
+  fetchMessages?: (ticketId: string) => Promise<ActionResult<SupportMessage[]>>;
 }) {
   const [messages, setMessages] = useState<SupportMessage[]>(initialMessages);
   const [attachments, setAttachments] = useState<UploadedFile[]>([]);
@@ -56,11 +59,49 @@ export function SupportChat({
   const seenRef = useRef(new Set(initialMessages.map((message) => message.id)));
   const router = useRouter();
 
-  // Attachments arrive with the server-rendered messages, including on a
-  // refresh after a live message, so look them up by message id.
-  const attachmentsByMessage = new Map(
-    initialMessages.map((message) => [message.id, message.attachments ?? []]),
-  );
+  // Poll for new replies so the chat is instant on every browser, even when
+  // Realtime is not available. The server signs attachment links each time.
+  const loadMessagesRef = useRef<(() => Promise<void>) | null>(null);
+
+  useEffect(() => {
+    if (!fetchMessages) {
+      loadMessagesRef.current = null;
+      return;
+    }
+    let stopped = false;
+    let busy = false;
+
+    const load = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const result = await fetchMessages(ticketId);
+        if (stopped || !result.success || !result.data) return;
+        const fresh = result.data.filter(
+          (message) => viewerRole === "admin" || !message.is_internal_note,
+        );
+        setMessages((current) => {
+          for (const message of fresh) seenRef.current.add(message.id);
+          return JSON.stringify(current) === JSON.stringify(fresh)
+            ? current
+            : fresh;
+        });
+      } catch {
+        // Keep the conversation readable; the next tick retries.
+      } finally {
+        busy = false;
+      }
+    };
+
+    loadMessagesRef.current = load;
+    void load();
+    const timer = window.setInterval(load, 2000);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      loadMessagesRef.current = null;
+    };
+  }, [ticketId, viewerRole, fetchMessages]);
 
   // The customer reading the conversation is what clears the unread flag.
   const readAction =
@@ -154,6 +195,11 @@ export function SupportChat({
     if (state?.success) setAttachments([]);
   }
 
+  // A message was just sent: pull the conversation straight away.
+  useEffect(() => {
+    if (state?.success) void loadMessagesRef.current?.();
+  }, [state]);
+
   return (
     <div className="flex flex-col">
       <div className="space-y-4 p-5">
@@ -228,10 +274,7 @@ export function SupportChat({
                   </p>
 
                   {(() => {
-                    const files =
-                      attachmentsByMessage.get(message.id) ??
-                      message.attachments ??
-                      [];
+                    const files = message.attachments ?? [];
                     if (!files.length) return null;
 
                     return (

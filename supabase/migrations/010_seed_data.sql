@@ -46,7 +46,7 @@ values
   ('withdrawal_min_amount','20',                                     'financial', 'Minimum withdrawal', 'number', 'Floor for a new withdrawal request.', false),
   ('withdrawal_max_amount','500000',                                 'financial', 'Maximum withdrawal', 'number', 'Ceiling for a new withdrawal request.', false),
   ('currency',            '"USD"',                                   'financial', 'Display currency',   'string', 'Currency used for dashboard figures.', false),
-  ('investment_settings', '{"auto_settle": false, "auto_mature": true, "require_review": false}', 'financial', 'Investment automation', 'json', 'Controls scheduled maturity and automatic settlement.', false),
+  ('investment_settings', '{"auto_settle": true, "auto_mature": true, "require_review": false}', 'financial', 'Investment automation', 'json', 'Controls scheduled maturity and automatic settlement.', false),
   ('deposit_settings',    '{"session_ttl_minutes": 30, "require_evidence": true}', 'financial', 'Deposit settings', 'json', 'Deposit session behaviour.', false),
   ('withdrawal_settings', '{"require_review": true}',                 'financial', 'Withdrawal settings', 'json', 'Withdrawal review behaviour.', false),
 

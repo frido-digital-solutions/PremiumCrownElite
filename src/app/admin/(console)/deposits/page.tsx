@@ -9,6 +9,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { signEvidencePaths } from "@/lib/services/evidence";
 
 export const metadata: Metadata = {
   title: "Deposits",
@@ -58,6 +59,12 @@ export default async function AdminDepositsPage({
 
   const { data, count } = await query;
 
+  // Sign every uploaded proof so the administrator can view the real image.
+  const allEvidence = (data ?? []).flatMap((row) =>
+    (row.evidence_urls as string[] | null) ?? [],
+  );
+  const evidenceLinks = await signEvidencePaths("deposit-evidence", allEvidence);
+
   const rows: AdminDepositRow[] = (data ?? []).map((row) => {
     const profile = row.profiles as unknown as { email?: string };
     const network = row.crypto_network as unknown as {
@@ -78,6 +85,7 @@ export default async function AdminDepositsPage({
       createdAt: row.created_at,
       expiresAt: row.expires_at,
       evidence: row.evidence_urls ?? [],
+      evidenceLinks,
       notes: row.notes,
       adminNotes: null,
       methodType: String(row.method_type),

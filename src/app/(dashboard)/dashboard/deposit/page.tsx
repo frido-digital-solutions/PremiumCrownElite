@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { PageHeader } from "@/components/dashboard/page-header";
+import { StatusBadge } from "@/components/ui/badge";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import {
   DepositWizard,
   type WizardCurrency,
@@ -88,7 +91,12 @@ export default async function DepositPage({
         .eq("status", "pending");
     }
 
-    if (request && !windowPassed && request.crypto_network_id) {
+    if (
+      request &&
+      !windowPassed &&
+      request.crypto_network_id &&
+      !String(request.payment_reference ?? "").trim()
+    ) {
       const { data: network } = await supabase
         .from("crypto_networks")
         .select("*")
@@ -115,6 +123,115 @@ export default async function DepositPage({
         };
       }
     }
+  }
+
+  // One deposit at a time. A pending deposit is shown clearly and blocks a
+  // second deposit until it is approved, declined or expired.
+  const { data: pendingRows } = await supabase
+    .from("deposit_requests")
+    .select(
+      "id, reference, amount, currency, method_type, status, created_at, expires_at, payment_reference",
+    )
+    .eq("user_id", user.id)
+    .in("status", ["pending", "under_review", "info_requested"])
+    .order("created_at", { ascending: false })
+    .limit(5);
+
+  const pendingDeposit =
+    (pendingRows ?? []).find((row) => row.id !== session?.id) ?? null;
+  const canResume = Boolean(
+    pendingDeposit &&
+      pendingDeposit.method_type === "crypto" &&
+      pendingDeposit.status === "pending" &&
+      !String(pendingDeposit.payment_reference ?? "").trim() &&
+      (!pendingDeposit.expires_at ||
+        new Date(pendingDeposit.expires_at).getTime() > Date.now()),
+  );
+
+  if (pendingDeposit && !session) {
+    return (
+      <>
+        <PageHeader
+          eyebrow="Deposit"
+          title="Fund your account"
+          description="Choose a rail, send the funds independently, then submit your request. Your balance is credited once the payment has been verified."
+        />
+
+        <div className="max-w-xl rounded-card border border-line bg-surface p-5 shadow-card sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
+                Pending deposit
+              </p>
+              <h2 className="mt-1 text-[17px] font-semibold tracking-tight text-body">
+                You already have a deposit in progress
+              </h2>
+            </div>
+            <StatusBadge status={pendingDeposit.status} />
+          </div>
+
+          <p className="mt-2 text-[13px] leading-relaxed text-muted">
+            Finish or wait for this deposit before you start another one. You
+            can start a new deposit once this one is approved, declined or
+            expired.
+          </p>
+
+          <dl className="mt-4 grid gap-x-6 gap-y-3 rounded-xl bg-surface-2 p-4 sm:grid-cols-2">
+            <div>
+              <dt className="text-[11.5px] uppercase tracking-[0.05em] text-muted">
+                Reference
+              </dt>
+              <dd className="mt-0.5 text-[13px] font-medium text-body tabular">
+                {pendingDeposit.reference}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[11.5px] uppercase tracking-[0.05em] text-muted">
+                Amount
+              </dt>
+              <dd className="mt-0.5 text-[13px] font-semibold text-body tabular">
+                {formatCurrency(Number(pendingDeposit.amount), pendingDeposit.currency)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[11.5px] uppercase tracking-[0.05em] text-muted">
+                Method
+              </dt>
+              <dd className="mt-0.5 text-[13px] font-medium text-body">
+                {pendingDeposit.method_type === "crypto"
+                  ? "Cryptocurrency"
+                  : "Bank transfer"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[11.5px] uppercase tracking-[0.05em] text-muted">
+                Submitted
+              </dt>
+              <dd className="mt-0.5 text-[13px] font-medium text-body">
+                {formatDate(pendingDeposit.created_at)}
+              </dd>
+            </div>
+          </dl>
+
+          <div className="mt-5 flex flex-wrap gap-2">
+            {canResume ? (
+              <Link
+                href={`/dashboard/deposit?method=crypto&session=${pendingDeposit.id}`}
+                className="inline-flex h-10 items-center justify-center rounded-lg bg-brand px-4 text-[13px] font-semibold text-ink transition-colors hover:bg-brand-strong"
+              >
+                Resume deposit
+              </Link>
+            ) : null}
+            <Link
+              href="/dashboard/transactions"
+              className="inline-flex h-10 items-center justify-center rounded-lg border border-line bg-surface px-4 text-[13px] font-semibold text-body transition-colors hover:bg-surface-2"
+            >
+              View transactions
+            </Link>
+          </div>
+        </div>
+      </>
+    );
   }
 
   return (

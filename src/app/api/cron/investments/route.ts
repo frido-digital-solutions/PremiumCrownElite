@@ -62,13 +62,35 @@ export async function GET(request: Request) {
 
     if (!fresh) continue;
 
-    if (fresh.status === "matured") matured += 1;
-    if (fresh.status === "completed") settled += 1;
+    let status = fresh.status;
+
+    // Maturity always credits the customer. If the investment was matured but
+    // not settled (for example automatic settlement was switched off), settle
+    // it now so the principal and return reach the available balance.
+    if (status === "matured") {
+      const { data: settledTx, error: settleError } = await supabase.rpc(
+        "fn_settle_investment",
+        { p_investment_id: investment.id, p_admin_id: null },
+      );
+
+      if (settleError) {
+        console.error(
+          `[cron] settlement failed for ${investment.id}:`,
+          settleError.message,
+        );
+      } else {
+        status = "completed";
+      }
+      void settledTx;
+    }
+
+    if (status === "matured") matured += 1;
+    if (status === "completed") settled += 1;
 
     const templateKey =
-      fresh.status === "completed"
+      status === "completed"
         ? "investment_completed"
-        : fresh.status === "matured"
+        : status === "matured"
           ? "investment_matured"
           : null;
 
