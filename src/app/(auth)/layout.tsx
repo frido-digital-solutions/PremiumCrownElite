@@ -2,12 +2,24 @@ import Link from "next/link";
 import { KeyRound, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
 import { APP_NAME } from "@/lib/env";
 import { BrandLockup } from "@/components/brand/brand-lockup";
+import {
+  DEFAULT_ESTABLISHED_YEAR,
+  formatYearRange,
+  normaliseYear,
+} from "@/lib/brand";
+import { getPublicSetting } from "@/lib/services/settings";
 
-export default function AuthLayout({
+export default async function AuthLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const establishedRaw = await getPublicSetting<number>(
+    "company_established_year",
+    DEFAULT_ESTABLISHED_YEAR,
+  );
+  const yearRange = formatYearRange(normaliseYear(establishedRaw));
+
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       {/* Brand panel */}
@@ -71,7 +83,7 @@ export default function AuthLayout({
         </div>
 
         <p className="relative z-10 text-[12px] text-slate-500">
-          © {new Date().getFullYear()} {APP_NAME}. All rights reserved.
+          © {yearRange} {APP_NAME}. All rights reserved.
         </p>
       </aside>
 
@@ -92,7 +104,7 @@ export default function AuthLayout({
         </div>
 
         <footer className="px-5 py-6 text-center text-[12px] text-muted lg:hidden">
-          © {new Date().getFullYear()} {APP_NAME}
+          © {yearRange} {APP_NAME}
         </footer>
       </div>
     </div>
